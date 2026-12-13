@@ -12,6 +12,7 @@ Requires-Dist: alembic<2.0.0,>=1.14.0
 Requires-Dist: psycopg[binary]<4.0.0,>=3.2.0
 Requires-Dist: httpx<1.0.0,>=0.28.0
 Requires-Dist: cryptography<47.0.0,>=44.0.0
+Requires-Dist: msal<2.0.0,>=1.31.0
 Provides-Extra: dev
 Requires-Dist: pytest<9.0.0,>=8.3.0; extra == "dev"
 Requires-Dist: pytest-asyncio<1.0.0,>=0.24.0; extra == "dev"

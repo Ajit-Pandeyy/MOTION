@@ -5,8 +5,8 @@
 | Phase | Title | Status | Notes |
 |---|---|---|---|
 | **Phase 0** | Repository Audit & Feasibility | **Completed** | Workspace audited; visual analysis, PRD, architecture, data model, security docs created. |
-| **Phase 1** | Foundation | **Completed (Pending DB Runtime)** | FastAPI + SQLAlchemy 2.x + Alembic migration + React/Vite/Tailwind + Design Tokens + Starter Tests passing. Live `alembic upgrade head` awaits local PostgreSQL startup (`docker compose up -d postgres`). |
-| **Phase 2** | Microsoft Auth & Ingestion | Pending | MSAL auth-code flow, encrypted token cache, Graph delta sync, mocked Graph tests. |
+| **Phase 1** | Foundation | **Completed** | Verified 2026-12-13: PostgreSQL healthy (`SELECT 1` + `/api/v1/health/ready` connected), Alembic at `0001_initial (head)`, all 14 tables present, `pytest` (3/3), `ruff` (0 errors), `vitest` (2/2), `tsc -b && vite build` passed, live `uvicorn` + `vite` startup verified. |
+| **Phase 2** | Microsoft Auth & Ingestion | **Completed (Mocked; Live Entra Pending)** | MSAL auth-code flow (`Mail.Read` only), Fernet-encrypted token cache, HTTP-only session + CSRF, HTTPX Graph connector, bounded initial + delta sync, owner isolation, and disconnect verified via mocked Graph/MSAL tests (`pytest` 6/6, `ruff` 0 errors). Live Entra ID test awaits tenant app registration. |
 | **Phase 3** | Intelligence Engine | Pending | Normalization, sender/keyword filtering, deduplication, LLM adapter + deterministic fallback, privacy rules. |
 | **Phase 4** | Student Dashboard | Pending | Feed, details, search, filters, bookmarks, preferences, Outlook sync UI. |
 | **Phase 5** | Personal Pilot & Hardening | Pending | Evaluation metrics, cost tracking, retention, deletion, security audit. |
