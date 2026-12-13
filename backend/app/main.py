@@ -1,0 +1,78 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Response, status
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from app.core.config import get_settings
+from app.core.database import check_database_connection
+from app.core.errors import register_exception_handlers
+from app.core.logging import configure_logging
+
+
+class HealthResponse(BaseModel):
+    status: str
+    app: str
+    environment: str
+
+
+class ReadinessResponse(BaseModel):
+    status: str
+    database: str
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.1.0",
+        description="MOTION — Student Information Intelligence Platform API",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.frontend_origin],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-CSRF-Token"],
+    )
+
+    register_exception_handlers(app)
+
+    @app.get(
+        f"{settings.api_v1_prefix}/health",
+        response_model=HealthResponse,
+        tags=["health"],
+    )
+    def health() -> HealthResponse:
+        return HealthResponse(
+            status="ok",
+            app=settings.app_name,
+            environment=settings.app_env,
+        )
+
+    @app.get(
+        f"{settings.api_v1_prefix}/health/ready",
+        response_model=ReadinessResponse,
+        tags=["health"],
+    )
+    def readiness(response: Response) -> ReadinessResponse:
+        db_ok = check_database_connection()
+        if not db_ok:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            return ReadinessResponse(status="degraded", database="unavailable")
+        return ReadinessResponse(status="ready", database="connected")
+
+    return app
+
+
+app = create_app()

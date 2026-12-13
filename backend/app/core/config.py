@@ -1,0 +1,45 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "MOTION"
+    app_env: str = "development"
+    app_debug: bool = False
+    api_v1_prefix: str = "/api/v1"
+    frontend_origin: str = "http://localhost:5173"
+    backend_base_url: str = "http://localhost:8000"
+
+    secret_key: str = "dev-insecure-secret-key-change-me"
+    csrf_secret: str = "dev-insecure-csrf-secret-change-me"
+    token_encryption_key: str = ""
+    session_cookie_secure: bool = False
+
+    database_url: str = "postgresql+psycopg://motion:motion_dev_password@localhost:5432/motion"
+
+    microsoft_client_id: str = ""
+    microsoft_client_secret: str = ""
+    microsoft_tenant_id: str = "common"
+    microsoft_redirect_uri: str = "http://localhost:8000/api/v1/auth/microsoft/callback"
+    microsoft_use_mock: bool = True
+
+    llm_provider: str = "none"
+    llm_model: str = ""
+    llm_api_key: str = ""
+
+    source_retention_days: int = 90
+    log_level: str = "INFO"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

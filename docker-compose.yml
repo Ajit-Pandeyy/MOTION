@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: motion-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-motion}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-motion_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-motion}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - motion_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-motion} -d ${POSTGRES_DB:-motion}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  motion_pgdata:

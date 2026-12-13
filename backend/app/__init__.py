@@ -1,0 +1,1 @@
+"""MOTION backend application."""
