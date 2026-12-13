@@ -1,8 +1,14 @@
+import json
+import logging
 import re
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 from zoneinfo import ZoneInfo
+
+import httpx
+from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.modules.classification_extraction.schemas import (
@@ -11,11 +17,26 @@ from app.modules.classification_extraction.schemas import (
     ExtractionOutput,
 )
 
+logger = logging.getLogger("motion.llm_adapter")
+
 ISO_DATE_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
 URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+", re.IGNORECASE)
 SECTION_SPLIT_RE = re.compile(r"\n\s*(?:---+|===+|\d+\.\s+(?=[A-Z]))\s*")
 BRANCH_KEYWORDS = ["CSE", "ECE", "EEE", "ME", "CE", "IT", "AI", "DS", "B.Tech"]
 SEMESTER_RE = re.compile(r"\b([1-8])(?:st|nd|rd|th)\s+sem(?:ester)?\b", re.IGNORECASE)
+
+EXTRACTION_SYSTEM_PROMPT = (
+    "You are a structured information extractor for college student announcements. "
+    "Extract one or more announcements from the redacted email text. "
+    "Return ONLY valid JSON matching: "
+    '{"announcements":[{"title":"string","description":"string|null","organizer":"string|null",'
+    '"category":"hackathon|internship|open_source|event|workshop|academic|administrative|achievement|other",'
+    '"registration_url":"string|null","start_at":"ISO8601|null","end_at":"ISO8601|null",'
+    '"deadline_at":"ISO8601|null","timing_raw_text":"string|null","location":"string|null",'
+    '"mode":"online|offline|hybrid|null","eligibility_text":"string|null",'
+    '"branches":["string"],"years":[int],"semesters":[int],"tags":["string"],"confidence":0.0}]}. '
+    "Never invent missing dates, URLs, or eligibility."
+)
 
 
 @dataclass(frozen=True)
@@ -85,7 +106,7 @@ def _extract_deadline(text: str, tz_name: str) -> tuple[datetime | None, str | N
 
 
 class DeterministicFallbackExtractor:
-    """Zero-cost deterministic extractor used when no LLM API key is configured."""
+    """Zero-cost deterministic extractor used when no LLM API key is configured or on fallback."""
 
     def extract(
         self,
@@ -99,7 +120,6 @@ class DeterministicFallbackExtractor:
         if not raw_sections:
             raw_sections = [redacted_text.strip() or subject]
 
-        # Only split into multiple announcements if each section is substantial (> 30 chars)
         sections = [s for s in raw_sections if len(s) > 30]
         if not sections:
             sections = [redacted_text.strip() or subject]
@@ -183,11 +203,161 @@ class MockLLMAdapter:
         )
 
 
+class HttpLLMAdapter:
+    """Provider-independent HTTP LLM adapter with structured JSON validation, retries & deterministic fallback."""
+
+    def __init__(
+        self,
+        provider: str,
+        api_key: str,
+        model_name: str,
+        base_url: str = "",
+        timeout_seconds: float = 20.0,
+        max_retries: int = 2,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self._provider = provider.strip().lower()
+        self._api_key = api_key
+        self._model_name = model_name
+        self._base_url = base_url.rstrip("/")
+        self._timeout = timeout_seconds
+        self._max_retries = max_retries
+        self._transport = transport
+        self._fallback = DeterministicFallbackExtractor()
+
+    def _build_request(
+        self,
+        subject: str,
+        redacted_text: str,
+        sender_name: str | None,
+        urls: list[str],
+        institution_timezone: str,
+    ) -> tuple[str, dict[str, str], dict]:
+        user_content = json.dumps(
+            {
+                "subject": subject,
+                "sender_name": sender_name,
+                "institution_timezone": institution_timezone,
+                "urls": urls,
+                "redacted_body": redacted_text,
+            }
+        )
+
+        if self._provider == "gemini":
+            base = self._base_url or "https://generativelanguage.googleapis.com/v1beta"
+            url = f"{base}/models/{self._model_name}:generateContent"
+            headers = {"x-goog-api-key": self._api_key, "Content-Type": "application/json"}
+            payload = {
+                "systemInstruction": {"parts": [{"text": EXTRACTION_SYSTEM_PROMPT}]},
+                "contents": [{"role": "user", "parts": [{"text": user_content}]}],
+                "generationConfig": {"responseMimeType": "application/json", "temperature": 0.0},
+            }
+            return url, headers, payload
+
+        # Default: OpenAI / OpenAI-compatible Chat Completions JSON mode
+        base = self._base_url or "https://api.openai.com/v1"
+        url = f"{base}/chat/completions"
+        headers = {"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}
+        payload = {
+            "model": self._model_name,
+            "temperature": 0.0,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
+                {"role": "user", "content": user_content},
+            ],
+        }
+        return url, headers, payload
+
+    def _parse_response(self, data: dict) -> tuple[ExtractionOutput, int, int]:
+        if self._provider == "gemini":
+            candidates = data.get("candidates") or []
+            raw_text = candidates[0]["content"]["parts"][0]["text"]
+            usage = data.get("usageMetadata") or {}
+            in_tok = int(usage.get("promptTokenCount", 0))
+            out_tok = int(usage.get("candidatesTokenCount", 0))
+        else:
+            choices = data.get("choices") or []
+            raw_text = choices[0]["message"]["content"]
+            usage = data.get("usage") or {}
+            in_tok = int(usage.get("prompt_tokens", 0))
+            out_tok = int(usage.get("completion_tokens", 0))
+
+        parsed = ExtractionOutput.model_validate_json(raw_text)
+        return parsed, in_tok, out_tok
+
+    def extract(
+        self,
+        subject: str,
+        redacted_text: str,
+        sender_name: str | None,
+        urls: list[str],
+        institution_timezone: str,
+    ) -> ExtractionAdapterResult:
+        url, headers, payload = self._build_request(
+            subject=subject,
+            redacted_text=redacted_text,
+            sender_name=sender_name,
+            urls=urls,
+            institution_timezone=institution_timezone,
+        )
+
+        last_error: Exception | None = None
+        for attempt in range(self._max_retries + 1):
+            try:
+                with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+                    resp = client.post(url, headers=headers, json=payload)
+
+                if resp.status_code in {429, 500, 502, 503, 504}:
+                    raise httpx.HTTPStatusError(
+                        f"Transient provider status {resp.status_code}",
+                        request=resp.request,
+                        response=resp,
+                    )
+                resp.raise_for_status()
+                output, in_tok, out_tok = self._parse_response(resp.json())
+                cost = round((in_tok * 0.000001) + (out_tok * 0.000002), 6)
+                return ExtractionAdapterResult(
+                    output=output,
+                    provider=self._provider,
+                    model_name=self._model_name,
+                    token_input_count=in_tok,
+                    token_output_count=out_tok,
+                    estimated_cost_usd=cost,
+                )
+            except (httpx.TimeoutException, httpx.HTTPStatusError, httpx.RequestError) as exc:
+                last_error = exc
+                if attempt < self._max_retries:
+                    time.sleep(0.05 * (2**attempt))
+            except (KeyError, IndexError, TypeError, json.JSONDecodeError, ValidationError) as exc:
+                last_error = exc
+                break
+
+        logger.warning(
+            "Live LLM extraction failed; using deterministic fallback",
+            extra={"provider": self._provider, "error": str(last_error)},
+        )
+        return self._fallback.extract(
+            subject=subject,
+            redacted_text=redacted_text,
+            sender_name=sender_name,
+            urls=urls,
+            institution_timezone=institution_timezone,
+        )
+
+
 def get_llm_adapter(settings: Settings) -> LLMAdapterProtocol:
     provider = settings.llm_provider.strip().lower()
     if provider == "mock":
         return MockLLMAdapter(model_name=settings.llm_model or "mock-structured-v1")
-    # Without a configured live API key, always use deterministic fallback safely.
-    if not settings.llm_api_key or provider in {"", "none", "deterministic"}:
-        return DeterministicFallbackExtractor()
+    if provider in {"openai", "openai_compatible", "gemini"} and settings.llm_api_key.strip():
+        default_model = "gemini-2.5-flash" if provider == "gemini" else "gpt-4o-mini"
+        return HttpLLMAdapter(
+            provider=provider,
+            api_key=settings.llm_api_key.strip(),
+            model_name=settings.llm_model.strip() or default_model,
+            base_url=settings.llm_base_url.strip(),
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+        )
     return DeterministicFallbackExtractor()

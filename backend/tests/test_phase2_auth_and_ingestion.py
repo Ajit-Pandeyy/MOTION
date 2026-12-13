@@ -214,3 +214,15 @@ def test_owner_isolation_and_disconnect_wipes_tokens(phase2_env) -> None:
         assert own_conn is not None
         assert own_conn.status == "disconnected"
         assert own_conn.encrypted_token_cache is None
+
+
+def test_oauth_state_mismatch_is_rejected(phase2_env) -> None:
+    client, _, _, _ = phase2_env
+    client.get("/api/v1/auth/microsoft/login")
+    bad = client.get(
+        "/api/v1/auth/microsoft/callback",
+        params={"code": "mock-auth-code", "state": "tampered-state"},
+        headers={"Accept": "application/json"},
+    )
+    assert bad.status_code == 400
+    assert bad.json()["error"]["code"] == "oauth_state_mismatch"

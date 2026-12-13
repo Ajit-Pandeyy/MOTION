@@ -21,9 +21,12 @@
 ---
 
 ## 2. Required LLM Provider Configuration (Optional for Live Extraction)
-MOTION supports running at zero LLM cost using `DeterministicFallbackExtractor` (`LLM_PROVIDER=none`). To test live structured extraction with an external provider when ready:
-- Choose your provider (e.g., OpenAI or Gemini) and obtain an API key from the provider's console.
-- Note: `backend/app/modules/classification_extraction/llm_adapter.py` currently routes `none`/`deterministic` and `mock`; before enabling a live HTTP LLM provider, add the concrete HTTPX provider adapter class implementing `LLMAdapterProtocol` and set `LLM_PROVIDER` + `LLM_MODEL` + `LLM_API_KEY` in `.env`.
+MOTION supports running at zero LLM cost using `DeterministicFallbackExtractor` (`LLM_PROVIDER=none`) or simulated extraction (`LLM_PROVIDER=mock`). `HttpLLMAdapter` (`backend/app/modules/classification_extraction/llm_adapter.py`) is now wired into `get_llm_adapter()` and supports:
+- `openai` (OpenAI Chat Completions JSON mode)
+- `openai_compatible` (any OpenAI-compatible endpoint via `LLM_BASE_URL`)
+- `gemini` (Google Gemini `generateContent` JSON mode)
+
+On any HTTP timeout, transient `429`/`5xx` error (after bounded retries), or malformed JSON/Pydantic validation failure, `HttpLLMAdapter` automatically falls back to `DeterministicFallbackExtractor`.
 
 ---
 
@@ -41,9 +44,12 @@ Copy `.env.example` to `.env` (already gitignored) and configure:
 | `MICROSOFT_TENANT_ID` | Public | Directory (tenant) ID (or `common`) |
 | `MICROSOFT_REDIRECT_URI` | Public | `http://localhost:8000/api/v1/auth/microsoft/callback` |
 | `MICROSOFT_USE_MOCK` | Public | Set to `false` for live Outlook testing |
-| `LLM_PROVIDER` | Public | `none` (deterministic) or `mock` (until live adapter added) |
-| `LLM_MODEL` | Public | Optional model identifier |
+| `LLM_PROVIDER` | Public | `none`, `mock`, `openai`, `openai_compatible`, or `gemini` |
+| `LLM_MODEL` | Public | e.g., `gpt-4o-mini` or `gemini-2.5-flash` |
 | `LLM_API_KEY` | Secret | Leave empty for deterministic fallback |
+| `LLM_BASE_URL` | Public | Optional custom base URL (for `openai_compatible`) |
+| `LLM_TIMEOUT_SECONDS` | Public | `20.0` |
+| `LLM_MAX_RETRIES` | Public | `2` |
 
 ---
 
@@ -88,5 +94,5 @@ Copy `.env.example` to `.env` (already gitignored) and configure:
 - [ ] Representative real college emails evaluated for precision, extraction accuracy, and PII redaction.
 - [ ] Disconnect workflow verified (token cache wiped).
 - [ ] Bugs, limitations, or tenant consent issues documented below:
-  - *Known Limitation 1:* Live external HTTP LLM provider adapter (OpenAI/Gemini) is not yet wired into `get_llm_adapter()` — only `DeterministicFallbackExtractor` and `MockLLMAdapter` are implemented until live LLM evaluation is requested.
-  - *Known Limitation 2:* `claim_next_job` uses `FOR UPDATE SKIP LOCKED` (tested on SQLite fallback in unit tests; verify under PostgreSQL concurrency during live pilot).
+  - *Verified Locally (Pre-Live):* PostgreSQL `FOR UPDATE SKIP LOCKED` concurrent worker claiming and exponential backoff retries verified against local PostgreSQL (`test_postgres_skip_locked_concurrent_workers_and_retries`); `HttpLLMAdapter` verified via `httpx.MockTransport` (`test_http_llm_adapter_*`).
+  - *Still Unverified (Requires Live Credentials):* Live Microsoft Entra ID OAuth consent in your college tenant, live Graph `/me/mailFolders/inbox/messages/delta` pagination/410 handling, and live LLM extraction quality/latency against real college emails.

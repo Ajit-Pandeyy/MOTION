@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     llm_provider: str = "none"
     llm_model: str = ""
     llm_api_key: str = ""
+    llm_base_url: str = ""
+    llm_timeout_seconds: float = 20.0
+    llm_max_retries: int = 2
 
     source_retention_days: int = 90
     log_level: str = "INFO"

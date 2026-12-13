@@ -42,8 +42,9 @@ class IngestionService:
         db: Session,
         current_user: User,
         connection_id,
-        max_pages: int = 5,
+        max_pages: int = 4,
         page_size: int = 25,
+        max_messages: int = 100,
     ) -> SyncRunSummary:
         connection = db.get(MailConnection, connection_id)
         if connection is None:
@@ -75,11 +76,13 @@ class IngestionService:
         pages = 0
 
         try:
-            while pages < max_pages:
+            while pages < max_pages and fetched < max_messages:
+                remaining = max_messages - fetched
+                effective_top = min(page_size, remaining)
                 page = self._graph.list_messages_delta(
                     access_token=token_result.access_token,
                     delta_link=cursor,
-                    top=page_size,
+                    top=effective_top,
                 )
                 pages += 1
                 fetched += len(page.messages)
