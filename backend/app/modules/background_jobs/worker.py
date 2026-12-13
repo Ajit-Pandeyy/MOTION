@@ -1,20 +1,51 @@
 """Background worker entrypoint (PostgreSQL jobs queue)."""
 
 import logging
+import socket
 import time
+import uuid
 
 from app.core.config import get_settings
+from app.core.database import get_session_factory
 from app.core.logging import configure_logging
+from app.modules.background_jobs.queue import claim_next_job, complete_job, fail_job
+from app.modules.classification_extraction.llm_adapter import get_llm_adapter
+from app.modules.classification_extraction.pipeline import IntelligencePipelineService
 
 logger = logging.getLogger("motion.worker")
+
+
+def process_one_job(worker_id: str) -> bool:
+    settings = get_settings()
+    session_factory = get_session_factory()
+    with session_factory() as db:
+        job = claim_next_job(db, worker_id=worker_id)
+        if job is None:
+            return False
+
+        try:
+            if job.job_type == "process_source_message":
+                source_id = uuid.UUID(job.payload_json["source_message_id"])
+                pipeline = IntelligencePipelineService(llm_adapter=get_llm_adapter(settings))
+                pipeline.process_source_message(db=db, source_message_id=source_id)
+            else:
+                raise ValueError(f"Unsupported job_type: {job.job_type}")
+            complete_job(db, job)
+        except Exception as exc:
+            logger.exception("Job failed", extra={"job_id": str(job.id)})
+            fail_job(db, job, str(exc))
+        return True
 
 
 def run_worker_loop(poll_interval_seconds: int = 5) -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
-    logger.info("MOTION background worker initialized (Phase 1 stub)")
+    worker_id = f"{socket.gethostname()}-{uuid.uuid4().hex[:8]}"
+    logger.info("MOTION background worker started", extra={"worker_id": worker_id})
     while True:
-        time.sleep(poll_interval_seconds)
+        worked = process_one_job(worker_id=worker_id)
+        if not worked:
+            time.sleep(poll_interval_seconds)
 
 
 if __name__ == "__main__":

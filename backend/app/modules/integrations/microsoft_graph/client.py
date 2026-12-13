@@ -43,11 +43,7 @@ def _parse_graph_message(raw: dict) -> GraphMessage:
     from_obj = (raw.get("from") or {}).get("emailAddress") or {}
     body_obj = raw.get("body") or {}
     received_raw = raw.get("receivedDateTime")
-    received_at = (
-        datetime.fromisoformat(received_raw.replace("Z", "+00:00"))
-        if received_raw
-        else datetime.now(UTC)
-    )
+    received_at = datetime.fromisoformat(received_raw.replace("Z", "+00:00")) if received_raw else datetime.now(UTC)
     return GraphMessage(
         external_message_id=raw["id"],
         internet_message_id=raw.get("internetMessageId"),

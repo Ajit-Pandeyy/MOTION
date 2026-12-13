@@ -13,9 +13,7 @@ def utcnow() -> datetime:
 
 class Bookmark(Base):
     __tablename__ = "bookmarks"
-    __table_args__ = (
-        UniqueConstraint("user_id", "announcement_id", name="uq_bookmark_user_announcement"),
-    )
+    __table_args__ = (UniqueConstraint("user_id", "announcement_id", name="uq_bookmark_user_announcement"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(

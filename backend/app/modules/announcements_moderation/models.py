@@ -52,9 +52,7 @@ class Announcement(Base):
 
 class AnnouncementSource(Base):
     __tablename__ = "announcement_sources"
-    __table_args__ = (
-        UniqueConstraint("announcement_id", "source_message_id", name="uq_announcement_source_pair"),
-    )
+    __table_args__ = (UniqueConstraint("announcement_id", "source_message_id", name="uq_announcement_source_pair"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     announcement_id: Mapped[uuid.UUID] = mapped_column(
@@ -82,9 +80,7 @@ class ModerationEvent(Base):
     candidate_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("announcement_candidates.id", ondelete="CASCADE"), nullable=True, index=True
     )
-    actor_user_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
+    actor_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     action: Mapped[str] = mapped_column(String(64), nullable=False)
     previous_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     new_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
