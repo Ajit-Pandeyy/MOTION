@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   CheckSquare,
+  Database,
   FileCheck2,
   History,
   LayoutDashboard,
@@ -36,6 +37,7 @@ export function AdminShell({ title, children }: AdminShellProps) {
     { to: "/admin/students", label: "Students", icon: Users, end: false, adminOnly: true },
     { to: "/admin/moderation", label: "Moderation Queue", icon: FileCheck2, end: false, adminOnly: false },
     { to: "/admin/announcements", label: "Announcements", icon: Megaphone, end: false, adminOnly: false },
+    { to: "/admin/sources", label: "Sources", icon: Database, end: false, adminOnly: true },
     { to: "/admin/audit-logs", label: "Audit Logs", icon: History, end: false, adminOnly: true },
   ].filter((item) => !item.adminOnly || isAdmin);
 

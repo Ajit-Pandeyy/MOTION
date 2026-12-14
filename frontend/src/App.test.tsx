@@ -329,6 +329,46 @@ function mockApiFetch(opts: MockOptions = {}) {
       );
     }
 
+    if (url.includes("/api/v1/admin/imports")) {
+      return new Response(
+        JSON.stringify([
+          {
+            id: "batch-1",
+            source_type: "manual_import",
+            status: "completed",
+            submitted_count: 2,
+            accepted_count: 1,
+            duplicate_count: 1,
+            filtered_count: 0,
+            processed_count: 1,
+            failed_count: 0,
+            candidates_created_count: 1,
+            file_results: [
+              { filename: "hack.eml", status: "queued", detail: null, source_message_id: "s1" },
+              { filename: "dup.eml", status: "duplicate", detail: "Duplicate file", source_message_id: null },
+            ],
+            created_at: "2026-12-14T10:00:00Z",
+            completed_at: "2026-12-14T10:01:00Z",
+          },
+        ]),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    if (url.includes("/api/v1/mail-connections/status")) {
+      return new Response(
+        JSON.stringify({ configured: false, mock_mode: true, has_connection: false }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    if (url.includes("/api/v1/mail-connections")) {
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     if (url.includes("/api/v1/recommendations/next-moves")) {
       if (recFail) {
         return new Response(JSON.stringify({ error: { message: "Recommendation service error" } }), {
@@ -616,5 +656,16 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
     });
     expect(screen.getByText(/pending approvals/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /approval queue/i })).toBeInTheDocument();
+  });
+
+  it("renders /admin/sources with manual import, unconfigured Entra status, and batch history", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true, role: "admin" });
+    renderWithProviders("/admin/sources");
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /sources & email ingestion/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/entra unconfigured/i)).toBeInTheDocument();
+    expect(screen.getByText(/completed/i)).toBeInTheDocument();
   });
 });

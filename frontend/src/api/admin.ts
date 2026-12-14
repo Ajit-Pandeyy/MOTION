@@ -323,3 +323,95 @@ export function fetchAdminAuditLogs(
   if (params.page_size) sp.set("page_size", String(params.page_size));
   return adminRequest<ApiAuditLogList>(`/api/v1/admin/audit-logs?${sp.toString()}`, { signal });
 }
+
+export interface ApiImportFileResult {
+  filename: string;
+  status: string;
+  detail: string | null;
+  source_message_id: string | null;
+}
+
+export interface ApiImportBatch {
+  id: string;
+  source_type: string;
+  status: string;
+  submitted_count: number;
+  accepted_count: number;
+  duplicate_count: number;
+  filtered_count: number;
+  processed_count: number;
+  failed_count: number;
+  candidates_created_count: number;
+  file_results: ApiImportFileResult[];
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface ApiGraphConfigStatus {
+  configured: boolean;
+  mock_mode: boolean;
+  has_connection: boolean;
+}
+
+export interface ApiMailConnectionSummary {
+  id: string;
+  provider: string;
+  mailbox_email: string;
+  status: string;
+  last_synced_at: string | null;
+  last_sync_status: string;
+  messages_fetched_count: number;
+}
+
+export async function uploadImportBatch(files: File[]): Promise<ApiImportBatch> {
+  const csrf = readCsrfCookie() || (await ensureCsrfToken());
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append("files", file);
+  }
+  const res = await fetch("/api/v1/admin/imports", {
+    method: "POST",
+    credentials: "include",
+    headers: { Accept: "application/json", "X-CSRF-Token": csrf },
+    body: formData,
+  });
+  if (!res.ok) {
+    let message = `Import failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (body?.error?.message) message = body.error.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as ApiImportBatch;
+}
+
+export function fetchImportBatches(signal?: AbortSignal): Promise<ApiImportBatch[]> {
+  return adminRequest<ApiImportBatch[]>("/api/v1/admin/imports", { signal });
+}
+
+export function fetchImportBatch(batchId: string, signal?: AbortSignal): Promise<ApiImportBatch> {
+  return adminRequest<ApiImportBatch>(`/api/v1/admin/imports/${batchId}`, { signal });
+}
+
+export function retryImportBatch(batchId: string): Promise<ApiImportBatch> {
+  return adminRequest<ApiImportBatch>(`/api/v1/admin/imports/${batchId}/retry`, { method: "POST" });
+}
+
+export function fetchGraphStatus(signal?: AbortSignal): Promise<ApiGraphConfigStatus> {
+  return adminRequest<ApiGraphConfigStatus>("/api/v1/mail-connections/status", { signal });
+}
+
+export function fetchMailConnections(signal?: AbortSignal): Promise<ApiMailConnectionSummary[]> {
+  return adminRequest<ApiMailConnectionSummary[]>("/api/v1/mail-connections", { signal });
+}
+
+export function triggerMailSync(connectionId: string): Promise<unknown> {
+  return adminRequest(`/api/v1/mail-connections/${connectionId}/sync`, { method: "POST" });
+}
+
+export function disconnectMailConnection(connectionId: string): Promise<unknown> {
+  return adminRequest(`/api/v1/mail-connections/${connectionId}/disconnect`, { method: "POST" });
+}

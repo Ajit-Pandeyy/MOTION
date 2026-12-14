@@ -342,11 +342,13 @@ class AdminModerationService:
 
         _apply_candidate_edits(c, payload)
 
-        # Prevent personal/sensitive flagged content from being blindly broadcast as PUBLIC
+        # Prevent personal/sensitive flagged content from being broadcast to ANY shared audience
         flags = set(c.privacy_flags_json or [])
-        if payload.visibility == "PUBLIC" and ("personal_only" in flags or "private_student_notice" in flags):
+        if payload.visibility in ("PUBLIC", "COHORT") and (
+            "personal_only" in flags or "private_student_notice" in flags
+        ):
             raise MotionError(
-                "Candidates flagged as personal notices cannot be published with PUBLIC visibility.",
+                "Candidates flagged as personal notices cannot be published to PUBLIC or COHORT visibility.",
                 code="privacy_policy_violation",
                 status_code=400,
             )
@@ -571,6 +573,20 @@ class AdminModerationService:
         if "tags" in fields and payload.tags is not None:
             ann.tags_json = payload.tags
         if "visibility" in fields and payload.visibility is not None:
+            if payload.visibility in ("PUBLIC", "COHORT"):
+                linked_cands = db.scalars(
+                    select(AnnouncementCandidate)
+                    .join(AnnouncementSource, AnnouncementSource.candidate_id == AnnouncementCandidate.id)
+                    .where(AnnouncementSource.announcement_id == ann.id)
+                ).all()
+                for lc in linked_cands:
+                    lc_flags = set(lc.privacy_flags_json or [])
+                    if "personal_only" in lc_flags or "private_student_notice" in lc_flags:
+                        raise MotionError(
+                            "Announcements sourced from personal notices cannot be set to PUBLIC or COHORT visibility.",
+                            code="privacy_policy_violation",
+                            status_code=400,
+                        )
             ann.visibility = payload.visibility
 
         db.add(

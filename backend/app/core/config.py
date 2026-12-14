@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     auth_login_rate_limit_per_minute: int = 10
     auth_register_rate_limit_per_minute: int = 5
 
+    import_max_files_per_batch: int = 25
+    import_max_file_bytes: int = 5 * 1024 * 1024
+    import_max_batch_bytes: int = 25 * 1024 * 1024
+
 
 @lru_cache
 def get_settings() -> Settings:

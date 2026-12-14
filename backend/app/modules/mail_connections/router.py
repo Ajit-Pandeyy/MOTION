@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.errors import AuthorizationError, NotFoundError
-from app.modules.authentication.dependencies import get_current_user, require_csrf
+from app.modules.authentication.dependencies import require_csrf, require_roles
 from app.modules.authentication.msal_client import get_msal_client
 from app.modules.background_jobs.models import AuditLog
 from app.modules.ingestion_sync.models import SyncState
@@ -39,9 +39,48 @@ class SyncResultResponse(BaseModel):
     delta_cursor_saved: bool
 
 
+class GraphConfigStatusResponse(BaseModel):
+    configured: bool
+    mock_mode: bool
+    has_connection: bool
+
+
+def _is_configured_value(val: str) -> bool:
+    s = val.strip()
+    return bool(s) and not s.startswith("replace-with")
+
+
+@router.get("/status", response_model=GraphConfigStatusResponse)
+def get_graph_status(
+    current_user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> GraphConfigStatusResponse:
+    configured = (
+        _is_configured_value(settings.microsoft_client_id)
+        and _is_configured_value(settings.microsoft_client_secret)
+        and _is_configured_value(settings.microsoft_tenant_id)
+    )
+    has_conn = (
+        db.scalar(
+            select(MailConnection).where(
+                MailConnection.user_id == current_user.id,
+                MailConnection.institution_id == current_user.institution_id,
+                MailConnection.status == "connected",
+            )
+        )
+        is not None
+    )
+    return GraphConfigStatusResponse(
+        configured=configured,
+        mock_mode=settings.microsoft_use_mock,
+        has_connection=has_conn,
+    )
+
+
 @router.get("", response_model=list[MailConnectionSummary])
 def list_mail_connections(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("admin")),
     db: Session = Depends(get_db),
 ) -> list[MailConnectionSummary]:
     connections = db.scalars(
@@ -74,7 +113,7 @@ def list_mail_connections(
 )
 def trigger_sync(
     connection_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("admin")),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> SyncResultResponse:
@@ -99,7 +138,7 @@ def trigger_sync(
 )
 def disconnect_mail_connection(
     connection_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("admin")),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     connection = db.get(MailConnection, connection_id)

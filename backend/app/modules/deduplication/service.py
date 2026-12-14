@@ -36,11 +36,17 @@ def has_processed_content_duplicate(
     owner_user_id: uuid.UUID,
     content_fingerprint: str,
     exclude_source_id: uuid.UUID,
+    institution_id: uuid.UUID | None = None,
 ) -> SourceMessage | None:
     """Return an earlier processed SourceMessage with the exact same content fingerprint."""
+    scope_filter = (
+        SourceMessage.institution_id == institution_id
+        if institution_id is not None
+        else SourceMessage.owner_user_id == owner_user_id
+    )
     return db.scalar(
         select(SourceMessage).where(
-            SourceMessage.owner_user_id == owner_user_id,
+            scope_filter,
             SourceMessage.content_fingerprint == content_fingerprint,
             SourceMessage.id != exclude_source_id,
         )

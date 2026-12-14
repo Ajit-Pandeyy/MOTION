@@ -9,8 +9,12 @@ from app.core.config import get_settings
 from app.core.database import get_session_factory
 from app.core.logging import configure_logging
 from app.modules.background_jobs.queue import claim_next_job, complete_job, fail_job
+from app.modules.bookmarks_personalization import models as _bm_models  # noqa: F401
 from app.modules.classification_extraction.llm_adapter import get_llm_adapter
 from app.modules.classification_extraction.pipeline import IntelligencePipelineService
+from app.modules.ingestion_sync.manual_import_service import ManualImportService
+from app.modules.ingestion_sync.models import SourceMessage
+from app.modules.mail_connections import models as _mc_models  # noqa: F401
 
 logger = logging.getLogger("motion.worker")
 
@@ -23,7 +27,9 @@ def process_one_job(worker_id: str) -> bool:
         if job is None:
             return False
 
+        job_id = str(job.id)
         try:
+            source_id = None
             if job.job_type == "process_source_message":
                 source_id = uuid.UUID(job.payload_json["source_message_id"])
                 pipeline = IntelligencePipelineService(llm_adapter=get_llm_adapter(settings))
@@ -32,8 +38,14 @@ def process_one_job(worker_id: str) -> bool:
                 raise ValueError(f"Unsupported job_type: {job.job_type}")
             complete_job(db, job)
         except Exception as exc:
-            logger.exception("Job failed", extra={"job_id": str(job.id)})
+            db.rollback()
+            logger.exception("Job failed", extra={"job_id": job_id})
             fail_job(db, job, str(exc))
+
+        if source_id is not None:
+            src = db.get(SourceMessage, source_id)
+            if src is not None and src.import_batch_id is not None:
+                ManualImportService(settings).reconcile_batch(db, src.import_batch_id)
         return True
 
 

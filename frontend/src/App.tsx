@@ -7,6 +7,7 @@ import { AdminApprovalsPage } from "./pages/admin/AdminApprovalsPage";
 import { AdminAuditLogsPage } from "./pages/admin/AdminAuditLogsPage";
 import { AdminModerationPage } from "./pages/admin/AdminModerationPage";
 import { AdminOverviewPage } from "./pages/admin/AdminOverviewPage";
+import { AdminSourcesPage } from "./pages/admin/AdminSourcesPage";
 import { AdminStudentsPage } from "./pages/admin/AdminStudentsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { InterestsPage } from "./pages/InterestsPage";
@@ -181,6 +182,16 @@ export function AppRoutes() {
             <ProtectedAdminRoute allowedRoles={["admin", "moderator"]}>
               <AdminShell title="Published Announcements">
                 <AdminAnnouncementsPage />
+              </AdminShell>
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/admin/sources"
+          element={
+            <ProtectedAdminRoute allowedRoles={["admin"]}>
+              <AdminShell title="Sources & Ingestion">
+                <AdminSourcesPage />
               </AdminShell>
             </ProtectedAdminRoute>
           }

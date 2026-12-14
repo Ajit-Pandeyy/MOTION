@@ -73,12 +73,13 @@ class IntelligencePipelineService:
                 filter_reason=decision.reason,
             )
 
-        # Stage 4: Exact content duplicate check before any LLM call
+        # Stage 4: Exact content duplicate check before any LLM call (institution-scoped)
         existing_dup = has_processed_content_duplicate(
             db=db,
             owner_user_id=source.owner_user_id,
             content_fingerprint=normalized.content_fingerprint,
             exclude_source_id=source.id,
+            institution_id=source.institution_id,
         )
         if existing_dup is not None:
             db.commit()
@@ -129,13 +130,16 @@ class IntelligencePipelineService:
         candidates_created = 0
         announcements_linked = 0
 
+        effective_allow_shared = self._allow_shared_moderation or (
+            source.ingestion_source_type == "manual_import"
+        )
         for raw_item in adapter_res.output.announcements:
             # Stage 7 & 8b: Validation & Privacy Rules
             validated = validate_and_apply_privacy(
                 item=raw_item,
                 source_subject=source.subject,
                 pii_flags=pii_flags,
-                allow_shared_moderation=self._allow_shared_moderation,
+                allow_shared_moderation=effective_allow_shared,
             )
             item = validated.item
             cand_fp = compute_candidate_fingerprint(
@@ -179,6 +183,10 @@ class IntelligencePipelineService:
                 candidates_created += 1
             else:
                 candidate = existing_cand
+
+            # Manual imports always wait for human moderation before creating canonical Announcements
+            if source.ingestion_source_type == "manual_import":
+                continue
 
             # Stage 9: Canonicalize into PERSONAL announcement (owner-scoped) & link provenance
             announcement = find_matching_announcement(
