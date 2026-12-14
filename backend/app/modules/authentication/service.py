@@ -1,9 +1,10 @@
+import hashlib
 import re
 import secrets
 from datetime import UTC, datetime
 from email.utils import parseaddr
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -13,7 +14,7 @@ from app.modules.authentication.msal_client import MsalClientProtocol
 from app.modules.background_jobs.models import AuditLog
 from app.modules.ingestion_sync.models import SyncState
 from app.modules.mail_connections.models import MailConnection
-from app.modules.users_institutions.models import Institution, User, UserProfile
+from app.modules.users_institutions.models import Institution, PasswordResetToken, User, UserProfile
 
 _EMAIL_LOCAL_RE = re.compile(r"^[a-z0-9._+-]{1,64}$")
 
@@ -162,6 +163,63 @@ class AuthService:
         db.commit()
         db.refresh(user)
         return user, self.issue_session_token(user)
+
+    def complete_password_reset(self, db: Session, *, token: str, new_password: str) -> None:
+        if len(new_password) < 10 or len(new_password) > 256:
+            raise MotionError(
+                "Password must be between 10 and 256 characters.",
+                code="invalid_password",
+                status_code=422,
+            )
+
+        token_hash = hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+        now = datetime.now(UTC)
+
+        # Atomic single-use token consumption
+        stmt = (
+            update(PasswordResetToken)
+            .where(
+                PasswordResetToken.token_hash == token_hash,
+                PasswordResetToken.used_at.is_(None),
+                PasswordResetToken.expires_at >= now,
+            )
+            .values(used_at=now)
+        )
+        result = db.execute(stmt)
+        if result.rowcount != 1:
+            db.rollback()
+            raise MotionError(
+                "Invalid, expired, or already used password reset token.",
+                code="invalid_reset_token",
+                status_code=400,
+            )
+
+        token_row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash))
+        if token_row is None:
+            db.rollback()
+            raise MotionError("Invalid password reset token.", code="invalid_reset_token", status_code=400)
+
+        user = db.get(User, token_row.user_id)
+        if user is None or not user.is_active or user.account_status in ("rejected", "suspended"):
+            db.rollback()
+            raise AuthorizationError(
+                "This account is not permitted to reset its password.",
+                code="account_unavailable",
+            )
+
+        user.password_hash = hash_password(new_password)
+        user.session_version += 1
+        db.add(
+            AuditLog(
+                institution_id=user.institution_id,
+                actor_user_id=user.id,
+                action="password_recovery_completed",
+                resource_type="user",
+                resource_id=str(user.id),
+                metadata_json={"token_id": str(token_row.id)},
+            )
+        )
+        db.commit()
 
     def start_microsoft_login(self) -> tuple[str, str]:
         if self._msal is None:

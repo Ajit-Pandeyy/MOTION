@@ -177,6 +177,14 @@ export async function logoutStudent(): Promise<void> {
   memoryCsrfToken = null;
 }
 
+export async function confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+  await ensureCsrfToken();
+  await apiRequest<{ status: string }>("/api/v1/auth/password-reset/confirm", {
+    method: "POST",
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
 export async function fetchProfile(signal?: AbortSignal): Promise<ApiProfile> {
   return apiRequest<ApiProfile>("/api/v1/profile", { signal });
 }

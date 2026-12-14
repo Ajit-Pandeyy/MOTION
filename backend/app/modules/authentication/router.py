@@ -52,6 +52,13 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=256)
 
 
+class PasswordResetConfirmRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(..., min_length=20, max_length=256)
+    new_password: str = Field(..., min_length=10, max_length=256)
+
+
 class LoginStartResponse(BaseModel):
     authorization_url: str
     state: str
@@ -282,3 +289,19 @@ def logout(
     response.delete_cookie(SESSION_COOKIE_NAME)
     response.delete_cookie(CSRF_COOKIE_NAME)
     return {"status": "logged_out"}
+
+
+@router.post("/password-reset/confirm", dependencies=[Depends(require_csrf)])
+def confirm_password_reset(
+    payload: PasswordResetConfirmRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, str]:
+    limiter = get_rate_limiter()
+    ip = _client_ip(request)
+    limiter.check(f"pwd_reset:ip:{ip}", settings.auth_login_rate_limit_per_minute)
+
+    service = AuthService(settings)
+    service.complete_password_reset(db, token=payload.token, new_password=payload.new_password)
+    return {"status": "password_reset_completed"}

@@ -122,7 +122,11 @@ export function LoginPage() {
           </button>
 
           <p className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-3 py-2 text-[11px] text-[var(--color-text-tertiary)]">
-            Need a password reset during the pilot? Contact your MOTION administrator for an assisted single-use reset.
+            Need a password reset during the pilot? Contact your MOTION administrator for an assisted single-use reset,{" "}
+            <Link to="/reset-password" className="font-medium text-[var(--color-text-primary)] underline underline-offset-4">
+              or enter your recovery token here
+            </Link>
+            .
           </p>
 
           <p className="pt-1 text-center text-xs text-[var(--color-text-secondary)]">

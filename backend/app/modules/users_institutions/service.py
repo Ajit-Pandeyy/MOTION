@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.modules.background_jobs.models import AuditLog
 from app.modules.users_institutions.models import Institution, User, UserProfile
 from app.modules.users_institutions.schemas import (
     PreferencesResponse,
@@ -53,6 +54,14 @@ class UserProfileService:
         profile = self._get_or_create_profile(db, current_user)
         fields = payload.model_fields_set
 
+        prev_academic = (
+            profile.degree_program,
+            profile.branch,
+            profile.academic_year,
+            profile.semester,
+            profile.graduation_year,
+        )
+
         if "full_name" in fields and payload.full_name is not None:
             current_user.display_name = payload.full_name.strip()
         if "degree_program" in fields:
@@ -69,6 +78,30 @@ class UserProfileService:
             profile.skills_json = payload.skills
         if "career_goals" in fields:
             profile.career_goals = payload.career_goals.strip() if payload.career_goals else None
+
+        new_academic = (
+            profile.degree_program,
+            profile.branch,
+            profile.academic_year,
+            profile.semester,
+            profile.graduation_year,
+        )
+        if profile.cohort_verified and new_academic != prev_academic:
+            profile.cohort_verified = False
+            db.add(
+                AuditLog(
+                    institution_id=current_user.institution_id,
+                    actor_user_id=current_user.id,
+                    action="cohort_verification_invalidated",
+                    resource_type="user_profile",
+                    resource_id=str(profile.id),
+                    metadata_json={
+                        "user_id": str(current_user.id),
+                        "previous_verified": True,
+                        "new_verified": False,
+                    },
+                )
+            )
 
         db.commit()
         db.refresh(current_user)
