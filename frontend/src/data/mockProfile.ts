@@ -31,8 +31,8 @@ export const MOCK_STUDENT_PROFILES: StudentProfile[] = [
   {
     id: "profile-ece-2",
     firstName: "Amisha",
-    fullName: "Amisha Verma",
-    initials: "AV",
+    fullName: "Amisha Srivastava",
+    initials: "AS",
     branch: "B.Tech ECE",
     yearLabel: "2nd Year",
     semester: 4,
