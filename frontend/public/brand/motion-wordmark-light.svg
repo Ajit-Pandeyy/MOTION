@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 52" fill="none">
+  <g transform="translate(8, 0) skewX(-11)">
+    <!-- M -->
+    <path d="M2 46L7 6H18L27 29L39 6H50L45 46H35L38 22L28 41H21L14 22L11 46H2Z" fill="#F4F4F5"/>
+    <!-- O -->
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M62 12C63 8 66 6 71 6H92C97 6 99 9 99 13L96 40C95 44 92 46 87 46H66C61 46 59 43 59 39L62 12ZM71 15L68 37H87L90 15H71Z" fill="#F4F4F5"/>
+    <!-- T (angled speed-cut crossbar) -->
+    <path d="M108 6H150L144 15H131L127 46H117L121 15H104L108 6Z" fill="#F4F4F5"/>
+    <!-- I (angled top/bottom cuts) -->
+    <path d="M156 6H167L162 46H151L156 6Z" fill="#F4F4F5"/>
+    <!-- O -->
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M179 12C180 8 183 6 188 6H209C214 6 216 9 216 13L213 40C212 44 209 46 204 46H183C178 46 176 43 176 39L179 12ZM188 15L185 37H204L207 15H188Z" fill="#F4F4F5"/>
+    <!-- N (forward diagonal cut) -->
+    <path d="M225 46L230 6H241L254 31L257 6H267L262 46H251L238 21L235 46H225Z" fill="#F4F4F5"/>
+  </g>
+</svg>

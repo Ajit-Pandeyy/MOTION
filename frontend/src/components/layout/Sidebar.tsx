@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import { MotionLogo } from "../brand/MotionLogo";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -56,24 +57,15 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
           <NavLink
             to="/"
             onClick={onCloseMobile}
-            className="flex items-center gap-2.5 text-[var(--color-text-primary)]"
+            aria-label="MOTION home"
+            className="flex items-center text-[var(--color-text-primary)]"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--color-text-primary)] text-xs font-bold text-[var(--color-bg-canvas)]">
-              M
-            </span>
-            {!isCompact ? (
-              <div className="leading-tight">
-                <span
-                  style={{ fontFamily: "var(--font-wordmark)" }}
-                  className="block text-[13px] font-bold tracking-[0.08em]"
-                >
-                  MOTION
-                </span>
-                <span className="block text-[10px] text-[var(--color-text-muted)]">
-                  Stay in the motion.
-                </span>
-              </div>
-            ) : null}
+            <MotionLogo
+              showTagline
+              compact={isCompact}
+              markClassName="h-5 w-6"
+              wordmarkClassName="h-3 w-auto"
+            />
           </NavLink>
           {mobileOpen ? (
             <button

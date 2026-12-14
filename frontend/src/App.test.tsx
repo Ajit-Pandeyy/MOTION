@@ -14,7 +14,16 @@ function renderWithProviders(initialRoute: string) {
   );
 }
 
-describe("MOTION Phase 4 Milestone 1.1 Personalized Overview", () => {
+describe("MOTION Brand, Landing Page & Dashboard", () => {
+  it("renders the editorial landing page with custom MOTION wordmark and sections", () => {
+    renderWithProviders("/");
+    expect(screen.getAllByRole("img", { name: "MOTION" }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("heading", { name: /stay ahead of what's happening\./i })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /explore motion/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("heading", { name: /what motion brings together\./i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /from scattered notices to clear next moves\./i })).toBeInTheDocument();
+  });
+
   it("renders the personalized Overview home with greeting, snapshot, next moves, and picked for you", () => {
     renderWithProviders("/dashboard");
     expect(screen.getByRole("heading", { name: /good (morning|afternoon|evening), ajit\./i })).toBeInTheDocument();

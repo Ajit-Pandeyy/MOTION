@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" fill="none">
+  <!-- Upper forward-leaning chevron cut -->
+  <path d="M12 4L33 27L56 4V14L33 38L10 14L12 4Z" fill="#F4F4F5"/>
+  <!-- Lower angular M legs -->
+  <path d="M9 21L33 46L57 21L53 52H44L46 35L33 49L20 35L18 52H9L9 21Z" fill="#F4F4F5"/>
+</svg>
