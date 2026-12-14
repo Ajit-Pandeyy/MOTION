@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { fetchAnnouncements, fetchUpcomingAnnouncements } from "../../api/announcements";
+import {
+  addBookmark,
+  fetchAuthMe,
+  fetchBookmarks,
+  fetchPreferences,
+  fetchProfile,
+  removeBookmark,
+  type ApiPreferences,
+  type ApiProfile,
+} from "../../api/user";
 import { DEFAULT_INTERESTS } from "../../data/mockAnnouncements";
 import type { AnnouncementItem } from "../../types/announcement";
 import { AnnouncementDetailModal } from "../announcements/AnnouncementDetailModal";
@@ -13,6 +23,15 @@ export interface DashboardShellContext {
   loading: boolean;
   error: string | null;
   reload: () => void;
+  isAuthenticated: boolean;
+  userLoading: boolean;
+  profile: ApiProfile | null;
+  setProfile: (p: ApiProfile) => void;
+  preferences: ApiPreferences | null;
+  setPreferences: (p: ApiPreferences) => void;
+  bookmarks: AnnouncementItem[];
+  bookmarksLoading: boolean;
+  bookmarkError: string | null;
   savedIds: string[];
   onToggleSave: (id: string) => void;
   onSelectAnnouncement: (item: AnnouncementItem) => void;
@@ -34,7 +53,6 @@ export function DashboardShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [savedIds, setSavedIds] = useState<string[]>([]);
   const [selectedItem, setSelectedItem] = useState<AnnouncementItem | null>(null);
 
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
@@ -42,6 +60,15 @@ export function DashboardShell({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userLoading, setUserLoading] = useState(true);
+  const [profile, setProfile] = useState<ApiProfile | null>(null);
+  const [preferences, setPreferences] = useState<ApiPreferences | null>(null);
+  const [bookmarks, setBookmarks] = useState<AnnouncementItem[]>([]);
+  const [bookmarksLoading, setBookmarksLoading] = useState(false);
+  const [bookmarkError, setBookmarkError] = useState<string | null>(null);
+  const [localSavedIds, setLocalSavedIds] = useState<string[]>([]);
 
   const reload = useCallback(() => {
     setReloadTick((t) => t + 1);
@@ -70,11 +97,84 @@ export function DashboardShell({
     return () => controller.abort();
   }, [reloadTick]);
 
-  const handleToggleSave = (id: string) => {
-    setSavedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+  useEffect(() => {
+    const controller = new AbortController();
+    setUserLoading(true);
+
+    fetchAuthMe(controller.signal).then(async (me) => {
+      if (controller.signal.aborted) return;
+      if (!me) {
+        setIsAuthenticated(false);
+        setProfile(null);
+        setPreferences(null);
+        setBookmarks([]);
+        setUserLoading(false);
+        return;
+      }
+
+      setIsAuthenticated(true);
+      setBookmarksLoading(true);
+      try {
+        const [prof, prefs, bms] = await Promise.all([
+          fetchProfile(controller.signal),
+          fetchPreferences(controller.signal),
+          fetchBookmarks(controller.signal),
+        ]);
+        if (!controller.signal.aborted) {
+          setProfile(prof);
+          setPreferences(prefs);
+          setBookmarks(bms);
+          setBookmarkError(null);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setBookmarkError(err instanceof Error ? err.message : "Failed to load user data.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setBookmarksLoading(false);
+          setUserLoading(false);
+        }
+      }
+    });
+
+    return () => controller.abort();
+  }, [reloadTick]);
+
+  const savedIds = isAuthenticated ? bookmarks.map((b) => b.id) : localSavedIds;
+
+  const handleToggleSave = async (id: string) => {
+    if (!isAuthenticated) {
+      setLocalSavedIds((prev) =>
+        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+      return;
+    }
+
+    setBookmarkError(null);
+    const alreadySaved = bookmarks.some((b) => b.id === id);
+    try {
+      if (alreadySaved) {
+        await removeBookmark(id);
+        setBookmarks((prev) => prev.filter((b) => b.id !== id));
+      } else {
+        const created = await addBookmark(id);
+        setBookmarks((prev) => [created, ...prev.filter((b) => b.id !== id)]);
+      }
+    } catch (err) {
+      // Never silently fall back to local persistence when authenticated API fails
+      setBookmarkError(err instanceof Error ? err.message : "Failed to update bookmark.");
+    }
   };
+
+  const panelInterests =
+    isAuthenticated && preferences
+      ? [
+          ...preferences.opportunity_interests,
+          ...preferences.technology_interests,
+          ...preferences.career_domains,
+        ].slice(0, 6)
+      : DEFAULT_INTERESTS;
 
   return (
     <div className="flex min-h-screen bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)]">
@@ -99,12 +199,30 @@ export function DashboardShell({
 
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1 px-4 py-6 sm:px-7">
+            {bookmarkError ? (
+              <div
+                role="alert"
+                className="mx-auto mb-4 max-w-3xl rounded-[var(--radius-md)] border border-[var(--color-danger)]/30 bg-[var(--color-danger-tint)] px-4 py-2.5 text-xs text-[var(--color-danger)]"
+              >
+                {bookmarkError}
+              </div>
+            ) : null}
+
             {children({
               announcements,
               upcomingAnnouncements,
               loading,
               error,
               reload,
+              isAuthenticated,
+              userLoading,
+              profile,
+              setProfile,
+              preferences,
+              setPreferences,
+              bookmarks,
+              bookmarksLoading,
+              bookmarkError,
               savedIds,
               onToggleSave: handleToggleSave,
               onSelectAnnouncement: setSelectedItem,
@@ -113,10 +231,10 @@ export function DashboardShell({
           </main>
 
           <RightPanel
-            announcements={announcements}
+            announcements={isAuthenticated ? bookmarks : announcements}
             upcomingAnnouncements={upcomingAnnouncements}
             savedIds={savedIds}
-            interests={DEFAULT_INTERESTS}
+            interests={panelInterests.length > 0 ? panelInterests : DEFAULT_INTERESTS}
             onSelectAnnouncement={setSelectedItem}
             open={rightPanelOpen}
             onCloseMobile={() => setRightPanelOpen(false)}

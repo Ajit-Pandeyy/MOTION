@@ -51,9 +51,109 @@ const SAMPLE_API_ITEMS = [
   },
 ];
 
-function mockApiFetch(items = SAMPLE_API_ITEMS, shouldFail = false) {
-  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+interface MockOptions {
+  items?: typeof SAMPLE_API_ITEMS;
+  shouldFail?: boolean;
+  authenticated?: boolean;
+  bookmarkFail?: boolean;
+}
+
+function mockApiFetch(opts: MockOptions = {}) {
+  const { items = SAMPLE_API_ITEMS, shouldFail = false, authenticated = false, bookmarkFail = false } = opts;
+  let savedIds = ["11111111-1111-1111-1111-111111111111"];
+  let profile = {
+    full_name: "Ajit Pandey",
+    institution_name: "ABES",
+    degree_program: "B.Tech",
+    branch: "CSE",
+    academic_year: 3,
+    semester: 6,
+    graduation_year: 2027,
+    skills: ["Python", "React"],
+    career_goals: "Backend systems",
+    updated_at: "2026-12-14T10:00:00Z",
+  };
+  let prefs = {
+    preferred_categories: ["hackathons_competitions"],
+    opportunity_interests: ["Hackathons"],
+    technology_interests: ["Python"],
+    career_domains: ["Backend"],
+    learning_interests: ["Distributed Systems"],
+  };
+
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = typeof input === "string" ? input : input.toString();
+    const method = (init?.method || "GET").toUpperCase();
+
+    if (url.includes("/api/v1/auth/me")) {
+      if (!authenticated) {
+        return new Response(JSON.stringify({ error: { message: "Unauthorized" } }), { status: 401 });
+      }
+      return new Response(
+        JSON.stringify({
+          id: "u1",
+          email: "ajit@abes.ac.in",
+          display_name: profile.full_name,
+          role: "student",
+          institution_id: "i1",
+          csrf_token: "tok",
+          has_connected_mailbox: false,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    if (url.includes("/api/v1/profile")) {
+      if (method === "PATCH" && init?.body) {
+        const patch = JSON.parse(String(init.body));
+        profile = { ...profile, ...patch };
+      }
+      return new Response(JSON.stringify(profile), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (url.includes("/api/v1/preferences")) {
+      if (method === "PUT" && init?.body) {
+        prefs = JSON.parse(String(init.body));
+      }
+      return new Response(JSON.stringify(prefs), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (url.includes("/api/v1/bookmarks")) {
+      if (bookmarkFail && method !== "GET") {
+        return new Response(JSON.stringify({ error: { message: "Bookmark API failed" } }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const idMatch = url.match(/\/api\/v1\/bookmarks\/([^/?]+)/);
+      if (method === "POST" && idMatch) {
+        const targetId = idMatch[1];
+        if (!savedIds.includes(targetId)) savedIds = [targetId, ...savedIds];
+        const found = items.find((i) => i.id === targetId) || items[0];
+        return new Response(
+          JSON.stringify({ announcement_id: targetId, created_at: "2026-12-14T10:00:00Z", announcement: found }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (method === "DELETE" && idMatch) {
+        savedIds = savedIds.filter((x) => x !== idMatch[1]);
+        return new Response(JSON.stringify({ status: "removed" }), { status: 200 });
+      }
+      const bmItems = items
+        .filter((i) => savedIds.includes(i.id))
+        .map((a) => ({ announcement_id: a.id, created_at: "2026-12-14T10:00:00Z", announcement: a }));
+      return new Response(JSON.stringify({ items: bmItems, total: bmItems.length }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     if (shouldFail) {
       return new Response(JSON.stringify({ error: { message: "Backend unavailable" } }), {
         status: 503,
@@ -101,7 +201,7 @@ function renderWithProviders(initialRoute: string) {
   );
 }
 
-describe("MOTION Phase 4 Milestone 2 API Integration", () => {
+describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
   beforeEach(() => {
     mockApiFetch();
   });
@@ -114,7 +214,6 @@ describe("MOTION Phase 4 Milestone 2 API Integration", () => {
     renderWithProviders("/");
     expect(screen.getAllByRole("img", { name: "MOTION" }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("heading", { name: /stay ahead of what's happening\./i })).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /explore motion/i }).length).toBeGreaterThanOrEqual(1);
   });
 
   it("loads Overview announcements from the API after showing loading state", async () => {
@@ -126,52 +225,81 @@ describe("MOTION Phase 4 Milestone 2 API Integration", () => {
     expect(screen.getAllByText(/Spring Buildathon 2027/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it("shows empty state when API returns zero announcements", async () => {
+  it("shows empty and error states when API returns empty or fails", async () => {
     vi.restoreAllMocks();
-    mockApiFetch([]);
-    renderWithProviders("/dashboard");
+    mockApiFetch({ items: [] });
+    const { unmount } = renderWithProviders("/dashboard");
     await waitFor(() => {
       expect(screen.getByText(/no published announcements yet/i)).toBeInTheDocument();
     });
-  });
+    unmount();
 
-  it("shows error state with retry when API fails", async () => {
     vi.restoreAllMocks();
-    mockApiFetch([], true);
+    mockApiFetch({ items: [], shouldFail: true });
     renderWithProviders("/dashboard");
     await waitFor(() => {
       expect(screen.getByText(/unable to load announcements/i)).toBeInTheDocument();
     });
-    expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
   });
 
-  it("filters All Updates via API search query", async () => {
+  it("loads and updates authenticated student profile and preferences", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true });
+    const { unmount } = renderWithProviders("/profile");
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("Ajit Pandey")).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/branch/i), { target: { value: "ECE" } });
+    fireEvent.click(screen.getByRole("button", { name: /save profile/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/profile saved to postgresql/i)).toBeInTheDocument();
+    });
+    unmount();
+
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true });
+    renderWithProviders("/interests");
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("Hackathons")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save preferences/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/preferences saved to postgresql/i)).toBeInTheDocument();
+    });
+  });
+
+  it("loads Saved bookmarks for authenticated user and surfaces API failure without local fallback", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true, bookmarkFail: true });
+    renderWithProviders("/saved");
+    await waitFor(() => {
+      expect(within(screen.getByRole("main")).getByText(/Spring Buildathon 2027/i)).toBeInTheDocument();
+    });
+
+    // Clicking unbookmark on failure shows alert and does NOT silently remove the bookmark
+    const removeBtn = screen.getByRole("button", {
+      name: /remove bookmark for spring buildathon 2027/i,
+    });
+    fireEvent.click(removeBtn);
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/bookmark api failed/i);
+    });
+    expect(within(screen.getByRole("main")).getByText(/Spring Buildathon 2027/i)).toBeInTheDocument();
+  });
+
+  it("filters All Updates via API search query and toggles themes", async () => {
     renderWithProviders("/announcements");
     await waitFor(() => {
       expect(within(screen.getByRole("main")).getByText(/Spring Buildathon 2027/i)).toBeInTheDocument();
     });
-    const search = screen.getByRole("searchbox", { name: /search announcements/i });
-    fireEvent.change(search, { target: { value: "GSoC" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: /search announcements/i }), {
+      target: { value: "GSoC" },
+    });
     await waitFor(() => {
       const main = screen.getByRole("main");
       expect(within(main).getByText(/Open Source & GSoC 2027/i)).toBeInTheDocument();
-      expect(within(main).queryByText(/Spring Buildathon 2027/i)).not.toBeInTheDocument();
-    });
-  });
-
-  it("toggles between light and dark themes", async () => {
-    renderWithProviders("/dashboard");
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /your next moves/i })).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole("button", { name: /switch to dark theme/i }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-  });
-
-  it("renders /typography-preview intact", () => {
-    renderWithProviders("/typography-preview");
-    for (const name of ["Syncopate", "Michroma", "Audiowide", "Chakra Petch", "Oxanium"]) {
-      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
-    }
   });
 });

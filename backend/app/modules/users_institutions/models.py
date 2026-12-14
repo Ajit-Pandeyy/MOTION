@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -54,10 +54,15 @@ class UserProfile(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
     )
+    degree_program: Mapped[str | None] = mapped_column(String(100), nullable=True)
     branch: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    academic_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     graduation_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     semester: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    skills_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    career_goals: Mapped[str | None] = mapped_column(Text, nullable=True)
     interests_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    preferences_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     digest_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False

@@ -1,10 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { DashboardShell } from "./components/layout/DashboardShell";
-import { StateBlock } from "./components/ui/StateBlock";
-import { DEFAULT_INTERESTS } from "./data/mockAnnouncements";
 import { DashboardPage } from "./pages/DashboardPage";
+import { InterestsPage } from "./pages/InterestsPage";
 import { LandingPage } from "./pages/LandingPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TypographyPreviewPage } from "./pages/TypographyPreviewPage";
 import { CATEGORY_META, type AnnouncementCategorySlug } from "./types/announcement";
@@ -81,18 +81,7 @@ export function AppRoutes() {
         path="/interests"
         element={
           <DashboardShell breadcrumbSection="Personal" breadcrumbPage="My Interests">
-            {() => (
-              <div className="mx-auto max-w-3xl space-y-4">
-                <h1 className="text-xl font-semibold text-[var(--color-text-primary)]">
-                  My Interests
-                </h1>
-                <StateBlock
-                  eyebrow="Preview"
-                  title="Selected topic areas"
-                  description={`Active preview topics: ${DEFAULT_INTERESTS.join(", ")}. Persistent interest management will connect in Milestone 2.`}
-                />
-              </div>
-            )}
+            {(ctx) => <InterestsPage ctx={ctx} />}
           </DashboardShell>
         }
       />
@@ -101,18 +90,7 @@ export function AppRoutes() {
         path="/profile"
         element={
           <DashboardShell breadcrumbSection="Personal" breadcrumbPage="My Profile">
-            {() => (
-              <div className="mx-auto max-w-3xl space-y-4">
-                <h1 className="text-xl font-semibold text-[var(--color-text-primary)]">
-                  My Profile
-                </h1>
-                <StateBlock
-                  eyebrow="Student Profile"
-                  title="Pilot Student · B.Tech CSE"
-                  description="Branch, graduation year, and semester eligibility preferences will sync with your backend profile in Milestone 2."
-                />
-              </div>
-            )}
+            {(ctx) => <ProfilePage ctx={ctx} />}
           </DashboardShell>
         }
       />

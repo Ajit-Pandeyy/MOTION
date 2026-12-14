@@ -20,8 +20,30 @@ interface OverviewPageProps {
 export function OverviewPage({ ctx }: OverviewPageProps) {
   const [profileId, setProfileId] = useState(DEFAULT_STUDENT_PROFILE.id);
 
-  const activeProfile =
-    MOCK_STUDENT_PROFILES.find((p) => p.id === profileId) ?? DEFAULT_STUDENT_PROFILE;
+  const activeProfile = useMemo(() => {
+    if (ctx.isAuthenticated && ctx.profile) {
+      const first = ctx.profile.full_name.trim().split(/\s+/)[0] || "Student";
+      const prefInterests = ctx.preferences
+        ? [
+            ...ctx.preferences.opportunity_interests,
+            ...ctx.preferences.technology_interests,
+            ...ctx.preferences.career_domains,
+          ]
+        : [];
+      return {
+        id: "authenticated-user",
+        firstName: first,
+        fullName: ctx.profile.full_name,
+        initials: first.slice(0, 2).toUpperCase(),
+        branch: ctx.profile.branch || ctx.profile.degree_program || "Student",
+        yearLabel: ctx.profile.academic_year ? `Year ${ctx.profile.academic_year}` : "Academic Profile",
+        semester: ctx.profile.semester || 1,
+        graduationYear: ctx.profile.graduation_year || 2027,
+        interests: prefInterests.length > 0 ? prefInterests : ["Campus Updates"],
+      };
+    }
+    return MOCK_STUDENT_PROFILES.find((p) => p.id === profileId) ?? DEFAULT_STUDENT_PROFILE;
+  }, [ctx.isAuthenticated, ctx.profile, ctx.preferences, profileId]);
 
   const searchFiltered = useMemo(() => {
     const q = ctx.searchQuery.trim().toLowerCase();
@@ -41,7 +63,7 @@ export function OverviewPage({ ctx }: OverviewPageProps) {
     <div className="mx-auto max-w-3xl space-y-7">
       <OverviewGreeting
         profile={activeProfile}
-        profiles={MOCK_STUDENT_PROFILES}
+        profiles={ctx.isAuthenticated ? [activeProfile] : MOCK_STUDENT_PROFILES}
         onSwitchProfile={setProfileId}
       />
 

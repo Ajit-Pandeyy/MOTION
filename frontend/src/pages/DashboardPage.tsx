@@ -79,20 +79,20 @@ export function DashboardPage({
 
   const savedFiltered = useMemo(() => {
     if (!savedOnly) return [];
+    const source = ctx.isAuthenticated ? ctx.bookmarks : ctx.announcements.filter((i) => ctx.savedIds.includes(i.id));
     const q = ctx.searchQuery.trim().toLowerCase();
-    return ctx.announcements.filter((item) => {
-      if (!ctx.savedIds.includes(item.id)) return false;
+    return source.filter((item) => {
       if (q) {
         const hay = `${item.title} ${item.description} ${item.organizer} ${item.tags.join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [savedOnly, ctx.announcements, ctx.savedIds, ctx.searchQuery]);
+  }, [savedOnly, ctx.isAuthenticated, ctx.bookmarks, ctx.announcements, ctx.savedIds, ctx.searchQuery]);
 
   const displayedItems = savedOnly ? savedFiltered : apiItems;
-  const isLoading = savedOnly ? ctx.loading : loading;
-  const activeError = savedOnly ? ctx.error : error;
+  const isLoading = savedOnly ? (ctx.isAuthenticated ? ctx.bookmarksLoading : ctx.loading) : loading;
+  const activeError = savedOnly ? (ctx.bookmarks.length === 0 ? ctx.bookmarkError : null) : error;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -104,9 +104,9 @@ export function DashboardPage({
           </h1>
           <p className="mt-1 text-[13px] text-[var(--color-text-secondary)]">{subtitle}</p>
         </div>
-        {savedOnly ? (
+        {savedOnly && !ctx.isAuthenticated ? (
           <span className="rounded-[var(--radius-full)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-2.5 py-1 text-[11px] text-[var(--color-text-muted)]">
-            Saved locally in browser
+            Saved locally (unauthenticated preview)
           </span>
         ) : null}
       </div>
