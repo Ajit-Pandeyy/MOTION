@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -27,6 +27,14 @@ class Institution(Base):
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            "account_status IN ('pending_approval', 'approved', 'rejected', 'suspended')",
+            name="ck_users_account_status",
+        ),
+        CheckConstraint("role IN ('student', 'moderator', 'admin')", name="ck_users_role"),
+        Index("ix_users_institution_account_status", "institution_id", "account_status", "created_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     institution_id: Mapped[uuid.UUID] = mapped_column(
@@ -34,7 +42,16 @@ class User(Base):
     )
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
     display_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="student")
+    account_status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending_approval")
+    session_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    decision_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -63,6 +80,7 @@ class UserProfile(Base):
     career_goals: Mapped[str | None] = mapped_column(Text, nullable=True)
     interests_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     preferences_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    cohort_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     digest_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False

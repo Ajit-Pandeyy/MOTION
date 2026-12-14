@@ -5,10 +5,11 @@
 - **Product / Controlled:** Canonical `announcements` (`PERSONAL` is owner-only; `COHORT` is branch/year/semester-gated; `PUBLIC` is institution-authenticated).
 
 ## 2. Authentication & Session Security
-- **Microsoft Entra ID + MSAL:** Authorization-code flow on the backend.
-- **Minimal Scope:** Request **only** delegated `Mail.Read` (+ `User.Read` / `openid` / `profile` for identity). Never request `Mail.Send` or `Mail.ReadWrite`.
+- **Independent Student Auth:** Students register with exact `@abes.ac.in` emails and MOTION-specific passwords hashed with Argon2id (`argon2-cffi`). Accounts start as `pending_approval` and require manual administrator approval before accessing institutional feeds.
+- **Microsoft Entra ID + MSAL (Admin Ingestion Only):** Authorization-code flow is restricted to authenticated `admin` accounts (`require_roles("admin")`) for connecting institutional mailboxes with delegated `Mail.Read` only. Students never connect Outlook mailboxes.
 - **No Frontend Tokens:** OAuth access/refresh tokens never enter browser `localStorage`, `sessionStorage`, or frontend JS bundles.
-- **Session & CSRF:** HTTP-only, `SameSite=Lax` (or `Strict`), `Secure` (in HTTPS/prod) session cookies + CSRF token verification on state-changing requests.
+- **Session, Revocation & CSRF:** HTTP-only, `SameSite=Lax`, `Secure` (in HTTPS/prod) `motion_session` cookies embed `session_version`, validated against the database on every request and incremented on logout/suspension. CSRF protection (`GET /api/v1/auth/csrf` + `X-CSRF-Token`) is enforced on registration, login, logout, and state-changing API calls. Sliding-window rate limiting protects `/auth/register` and `/auth/login`.
+- **Cohort Eligibility Boundary:** Student-editable profile fields (`branch`, `graduation_year`, `semester`) do not grant `COHORT` access unless `user_profiles.cohort_verified` is `True`.
 - **Token Cache Encryption:** MSAL token caches stored in `mail_connections.encrypted_token_cache` encrypted at rest with Fernet/AES (`TOKEN_ENCRYPTION_KEY`).
 
 ## 3. Privacy Boundaries & LLM Guardrails

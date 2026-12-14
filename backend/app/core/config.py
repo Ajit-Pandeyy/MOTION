@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     source_retention_days: int = 90
     log_level: str = "INFO"
 
+    allowed_institution_slug: str = "abes"
+    allowed_institution_name: str = "ABES Engineering College"
+    allowed_email_domain: str = "abes.ac.in"
+    auth_login_rate_limit_per_minute: int = 10
+    auth_register_rate_limit_per_minute: int = 5
+
 
 @lru_cache
 def get_settings() -> Settings:

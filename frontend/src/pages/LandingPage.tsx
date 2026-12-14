@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUpRight, Bookmark, Clock, Moon, Sun } from "lucide-react";
 import { Link } from "react-router-dom";
 import { MotionLogo, MotionMark } from "../components/brand/MotionLogo";
+import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { MOCK_ANNOUNCEMENTS } from "../data/mockAnnouncements";
 import { DEFAULT_STUDENT_PROFILE } from "../data/mockProfile";
@@ -68,6 +69,8 @@ const PERSONALIZATION_DIMENSIONS = [
 
 export function LandingPage() {
   const { theme, toggleTheme } = useTheme();
+  const { user } = useAuth();
+  const exploreTarget = user?.account_status === "approved" ? "/dashboard" : "/register";
   const previewMoves = MOCK_ANNOUNCEMENTS.slice(0, 3);
   const previewDeadlines = MOCK_ANNOUNCEMENTS.filter((a) => Boolean(a.deadlineLabel)).slice(0, 3);
 
@@ -103,14 +106,14 @@ export function LandingPage() {
             </button>
 
             <Link
-              to="/settings"
+              to="/login"
               className="hidden rounded-[var(--radius-md)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] sm:inline-flex"
             >
               Sign in
             </Link>
 
             <Link
-              to="/dashboard"
+              to="/register"
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-3.5 py-2 text-xs font-medium text-[var(--color-bg-canvas)] transition-opacity hover:opacity-90"
             >
               <span>Get Started</span>
@@ -138,7 +141,7 @@ export function LandingPage() {
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
-                to="/dashboard"
+                to={exploreTarget}
                 className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-5 py-2.5 text-sm font-medium text-[var(--color-bg-canvas)] transition-opacity hover:opacity-90"
               >
                 <span>Explore MOTION</span>
@@ -386,7 +389,7 @@ export function LandingPage() {
             </p>
             <div className="mt-7">
               <Link
-                to="/dashboard"
+                to={exploreTarget}
                 className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-5 py-2.5 text-sm font-medium text-[var(--color-bg-canvas)] transition-opacity hover:opacity-90"
               >
                 <span>Explore MOTION</span>

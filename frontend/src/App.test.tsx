@@ -55,8 +55,10 @@ interface MockOptions {
   items?: typeof SAMPLE_API_ITEMS;
   shouldFail?: boolean;
   authenticated?: boolean;
+  accountStatus?: "pending_approval" | "approved" | "rejected" | "suspended";
   bookmarkFail?: boolean;
   recFail?: boolean;
+  loginFail?: boolean;
 }
 
 function mockApiFetch(opts: MockOptions = {}) {
@@ -64,9 +66,13 @@ function mockApiFetch(opts: MockOptions = {}) {
     items = SAMPLE_API_ITEMS,
     shouldFail = false,
     authenticated = false,
+    accountStatus = "approved",
     bookmarkFail = false,
     recFail = false,
+    loginFail = false,
   } = opts;
+  let isAuthed = authenticated;
+  let status = accountStatus;
   let savedIds = ["11111111-1111-1111-1111-111111111111"];
   let profile = {
     full_name: "Ajit Pandey",
@@ -92,8 +98,56 @@ function mockApiFetch(opts: MockOptions = {}) {
     const url = typeof input === "string" ? input : input.toString();
     const method = (init?.method || "GET").toUpperCase();
 
+    if (url.includes("/api/v1/auth/csrf")) {
+      return new Response(JSON.stringify({ csrf_token: "tok" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (url.includes("/api/v1/auth/register")) {
+      return new Response(
+        JSON.stringify({
+          status: "pending_approval",
+          message: "Registration submitted. Your account is awaiting administrator approval.",
+        }),
+        { status: 201, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    if (url.includes("/api/v1/auth/login")) {
+      if (loginFail) {
+        return new Response(JSON.stringify({ error: { message: "Invalid email or password." } }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      isAuthed = true;
+      return new Response(
+        JSON.stringify({
+          id: "u1",
+          email: "ajit@abes.ac.in",
+          display_name: profile.full_name,
+          role: "student",
+          account_status: status,
+          institution_id: "i1",
+          csrf_token: "tok",
+          has_connected_mailbox: false,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    if (url.includes("/api/v1/auth/logout")) {
+      isAuthed = false;
+      return new Response(JSON.stringify({ status: "logged_out" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     if (url.includes("/api/v1/auth/me")) {
-      if (!authenticated) {
+      if (!isAuthed) {
         return new Response(JSON.stringify({ error: { message: "Unauthorized" } }), { status: 401 });
       }
       return new Response(
@@ -102,6 +156,7 @@ function mockApiFetch(opts: MockOptions = {}) {
           email: "ajit@abes.ac.in",
           display_name: profile.full_name,
           role: "student",
+          account_status: status,
           institution_id: "i1",
           csrf_token: "tok",
           has_connected_mailbox: false,
@@ -273,15 +328,83 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders the editorial landing page with custom MOTION wordmark and sections", () => {
+  it("renders the editorial landing page with custom MOTION wordmark, CTAs, and synthetic preview", () => {
     renderWithProviders("/");
     expect(screen.getAllByRole("img", { name: "MOTION" }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole("heading", { name: /stay ahead of what's happening\./i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: /get started/i })).toHaveAttribute("href", "/register");
   });
 
-  it("loads Overview announcements from the API after showing loading state", async () => {
+  it("redirects unauthenticated visitors from /dashboard to /login without fetching announcements", async () => {
+    const fetchSpy = vi.restoreAllMocks();
+    void fetchSpy;
+    const spy = mockApiFetch({ authenticated: false });
     renderWithProviders("/dashboard");
-    expect(screen.getByText(/loading campus announcements/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /welcome back to motion/i })).toBeInTheDocument();
+    });
+    const announcementCalls = spy.mock.calls.filter((c) => String(c[0]).includes("/api/v1/announcements"));
+    expect(announcementCalls.length).toBe(0);
+  });
+
+  it("redirects pending_approval users to /pending-approval and allows recheck and sign out", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true, accountStatus: "pending_approval" });
+    renderWithProviders("/dashboard");
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /your account is awaiting approval\./i })).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /recheck status/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /sign out/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /welcome back to motion/i })).toBeInTheDocument();
+    });
+  });
+
+  it("validates @abes.ac.in on /register and handles /login errors and success", async () => {
+    renderWithProviders("/register");
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: "Ajit Pandey" } });
+    fireEvent.change(screen.getByLabelText(/abes institutional email/i), { target: { value: "ajit@gmail.com" } });
+    fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: "long passphrase here" } });
+    fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: "long passphrase here" } });
+    fireEvent.click(screen.getByRole("button", { name: /create account/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/@abes\.ac\.in/i);
+
+    fireEvent.change(screen.getByLabelText(/abes institutional email/i), { target: { value: "ajit@abes.ac.in" } });
+    fireEvent.click(screen.getByRole("button", { name: /create account/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /welcome back to motion/i })).toBeInTheDocument();
+    });
+  });
+
+  it("shows login error on invalid credentials and navigates to /dashboard on approved login", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: false, loginFail: true });
+    const { unmount } = renderWithProviders("/login");
+    fireEvent.change(screen.getByLabelText(/institutional email/i), { target: { value: "ajit@abes.ac.in" } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "wrong-pass" } });
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/invalid email or password/i);
+    });
+    unmount();
+
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: false, accountStatus: "approved" });
+    renderWithProviders("/login");
+    fireEvent.change(screen.getByLabelText(/institutional email/i), { target: { value: "ajit@abes.ac.in" } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "correct passphrase" } });
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /your next moves/i })).toBeInTheDocument();
+    });
+  });
+
+  it("loads Overview announcements from the API for approved students", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true });
+    renderWithProviders("/dashboard");
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /your next moves/i })).toBeInTheDocument();
     });
@@ -290,7 +413,7 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
 
   it("shows empty and error states when API returns empty or fails", async () => {
     vi.restoreAllMocks();
-    mockApiFetch({ items: [] });
+    mockApiFetch({ authenticated: true, items: [] });
     const { unmount } = renderWithProviders("/dashboard");
     await waitFor(() => {
       expect(screen.getByText(/no published announcements yet/i)).toBeInTheDocument();
@@ -298,7 +421,7 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
     unmount();
 
     vi.restoreAllMocks();
-    mockApiFetch({ items: [], shouldFail: true });
+    mockApiFetch({ authenticated: true, items: [], shouldFail: true });
     renderWithProviders("/dashboard");
     await waitFor(() => {
       expect(screen.getByText(/unable to load announcements/i)).toBeInTheDocument();
@@ -350,7 +473,9 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
     expect(within(screen.getByRole("main")).getByText(/Spring Buildathon 2027/i)).toBeInTheDocument();
   });
 
-  it("filters All Updates via API search query and toggles themes", async () => {
+  it("filters All Updates via API search query, toggles themes, and logs out", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true });
     renderWithProviders("/announcements");
     await waitFor(() => {
       expect(within(screen.getByRole("main")).getByText(/Spring Buildathon 2027/i)).toBeInTheDocument();
@@ -364,6 +489,12 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /switch to dark theme/i }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+
+    fireEvent.click(screen.getByRole("button", { name: /open user menu/i }));
+    fireEvent.click(screen.getByRole("button", { name: /sign out/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /welcome back to motion/i })).toBeInTheDocument();
+    });
   });
 
   it("loads authenticated personalized recommendations, reasons, and Next Moves on Overview", async () => {

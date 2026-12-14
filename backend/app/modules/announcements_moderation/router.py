@@ -12,7 +12,7 @@ from app.modules.announcements_moderation.schemas import (
     CategoryCountResponse,
 )
 from app.modules.announcements_moderation.service import AnnouncementQueryService
-from app.modules.authentication.dependencies import get_optional_current_user
+from app.modules.authentication.dependencies import get_current_user
 from app.modules.users_institutions.models import User
 
 router = APIRouter(prefix="/announcements", tags=["announcements"])
@@ -32,7 +32,7 @@ def list_announcements(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> AnnouncementListResponse:
     return _service.list_announcements(
         db=db,
@@ -53,7 +53,7 @@ def list_announcements(
 @router.get("/categories", response_model=list[CategoryCountResponse])
 def list_announcement_categories(
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> list[CategoryCountResponse]:
     return _service.list_category_counts(db=db, current_user=current_user)
 
@@ -62,7 +62,7 @@ def list_announcement_categories(
 def list_upcoming_announcements(
     limit: int = Query(default=10, ge=1, le=50),
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> list[AnnouncementSummaryResponse]:
     return _service.list_upcoming(db=db, current_user=current_user, limit=limit)
 
@@ -71,7 +71,7 @@ def list_upcoming_announcements(
 def get_announcement_detail(
     announcement_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> AnnouncementDetailResponse:
     return _service.get_announcement_detail(
         db=db,

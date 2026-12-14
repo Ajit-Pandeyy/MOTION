@@ -13,7 +13,7 @@
 5. **Idempotency:** Repeated syncs, retries, and job re-runs use unique constraints and deterministic keys to avoid duplicate records.
 
 ## 2. Backend Module Boundaries (`backend/app/modules/`)
-- `authentication` — Session cookies, CSRF protection, Entra ID auth-code flow.
+- `authentication` — Independent student email/password registration & login (Argon2id), session cookies with `session_version` revocation, CSRF protection, and admin-only Entra ID mailbox binding.
 - `users_institutions` — Institutions, users, and student `user_profiles` (branch, year, semester, interests).
 - `mail_connections` — OAuth connection lifecycle, encrypted token cache references, disconnect/delete.
 - `integrations.microsoft_graph` — Isolated HTTPX/MSAL Graph client (with mockable interface for tests/offline dev).

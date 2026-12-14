@@ -55,6 +55,7 @@ def m3_env(tmp_path):
             email="a@demo.edu",
             display_name="Student A",
             role="student",
+            account_status="approved",
             is_active=True,
         )
         user_b = User(
@@ -62,13 +63,32 @@ def m3_env(tmp_path):
             email="b@demo.edu",
             display_name="Student B",
             role="student",
+            account_status="approved",
             is_active=True,
         )
         db.add_all([user_a, user_b])
         db.flush()
 
-        db.add(UserProfile(user_id=user_a.id, branch="CSE", graduation_year=2027, semester=6, interests_json=[]))
-        db.add(UserProfile(user_id=user_b.id, branch="ECE", graduation_year=2028, semester=4, interests_json=[]))
+        db.add(
+            UserProfile(
+                user_id=user_a.id,
+                branch="CSE",
+                graduation_year=2027,
+                semester=6,
+                cohort_verified=True,
+                interests_json=[],
+            )
+        )
+        db.add(
+            UserProfile(
+                user_id=user_b.id,
+                branch="ECE",
+                graduation_year=2028,
+                semester=4,
+                cohort_verified=True,
+                interests_json=[],
+            )
+        )
 
         pub_ann = Announcement(
             institution_id=inst.id,
@@ -122,7 +142,10 @@ def _auth_as(
     inst_id: str,
     csrf: str = "csrf-tok",
 ) -> dict[str, str]:
-    cookie = sign_payload({"user_id": user_id, "institution_id": inst_id}, settings.secret_key)
+    cookie = sign_payload(
+        {"user_id": user_id, "institution_id": inst_id, "session_version": 1},
+        settings.secret_key,
+    )
     client.cookies.set(SESSION_COOKIE_NAME, cookie)
     client.cookies.set(CSRF_COOKIE_NAME, csrf)
     return {"X-CSRF-Token": csrf}

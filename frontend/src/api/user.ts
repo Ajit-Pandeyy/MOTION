@@ -1,14 +1,34 @@
 import { mapApiAnnouncement, type ApiAnnouncementSummary } from "./announcements";
 import type { AnnouncementCategorySlug, AnnouncementItem } from "../types/announcement";
 
+export type AccountStatus = "pending_approval" | "approved" | "rejected" | "suspended";
+
 export interface ApiCurrentUser {
   id: string;
   email: string;
   display_name: string;
   role: string;
+  account_status: AccountStatus;
   institution_id: string;
   csrf_token: string | null;
   has_connected_mailbox: boolean;
+}
+
+export interface ApiRegisterPayload {
+  full_name: string;
+  email: string;
+  institution_slug: string;
+  password: string;
+}
+
+export interface ApiRegisterResponse {
+  status: string;
+  message: string;
+}
+
+export interface ApiLoginPayload {
+  email: string;
+  password: string;
 }
 
 export interface ApiProfile {
@@ -54,10 +74,27 @@ export interface ApiBookmarkListResponse {
   total: number;
 }
 
+let memoryCsrfToken: string | null = null;
+
 function getCsrfCookie(): string | null {
-  if (typeof document === "undefined") return null;
+  if (typeof document === "undefined") return memoryCsrfToken;
   const match = document.cookie.match(/(?:^|;\s*)motion_csrf=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
+  return match ? decodeURIComponent(match[1]) : memoryCsrfToken;
+}
+
+export async function ensureCsrfToken(): Promise<string> {
+  const existing = getCsrfCookie();
+  if (existing) return existing;
+  const res = await fetch("/api/v1/auth/csrf", {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) {
+    throw new Error("Failed to initialize security token.");
+  }
+  const data = (await res.json()) as { csrf_token: string };
+  memoryCsrfToken = data.csrf_token;
+  return data.csrf_token;
 }
 
 async function apiRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
@@ -68,7 +105,7 @@ async function apiRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
   }
   const method = (init.method || "GET").toUpperCase();
   if (method !== "GET" && method !== "HEAD") {
-    const csrf = getCsrfCookie();
+    const csrf = getCsrfCookie() || (await ensureCsrfToken());
     if (csrf) {
       headers.set("X-CSRF-Token", csrf);
     }
@@ -103,10 +140,41 @@ export async function fetchAuthMe(signal?: AbortSignal): Promise<ApiCurrentUser 
       signal,
     });
     if (res.status === 401 || !res.ok) return null;
-    return (await res.json()) as ApiCurrentUser;
+    const data = (await res.json()) as ApiCurrentUser;
+    if (data.csrf_token) {
+      memoryCsrfToken = data.csrf_token;
+    }
+    return data;
   } catch {
     return null;
   }
+}
+
+export async function registerStudent(payload: ApiRegisterPayload): Promise<ApiRegisterResponse> {
+  await ensureCsrfToken();
+  return apiRequest<ApiRegisterResponse>("/api/v1/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function loginStudent(payload: ApiLoginPayload): Promise<ApiCurrentUser> {
+  await ensureCsrfToken();
+  const user = await apiRequest<ApiCurrentUser>("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (user.csrf_token) {
+    memoryCsrfToken = user.csrf_token;
+  }
+  return user;
+}
+
+export async function logoutStudent(): Promise<void> {
+  await apiRequest<{ status: string }>("/api/v1/auth/logout", {
+    method: "POST",
+  });
+  memoryCsrfToken = null;
 }
 
 export async function fetchProfile(signal?: AbortSignal): Promise<ApiProfile> {

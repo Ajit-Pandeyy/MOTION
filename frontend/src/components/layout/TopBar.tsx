@@ -1,7 +1,26 @@
 import { Bell, Menu, Moon, PanelLeft, PanelRight, Search, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
+
+function SignOutMenuButton({ onDone }: { onDone: () => void }) {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        onDone();
+        await logout();
+        navigate("/login", { replace: true });
+      }}
+      className="mt-1 block w-full rounded-md px-2.5 py-1.5 text-left text-xs text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
+    >
+      Sign out
+    </button>
+  );
+}
 
 interface TopBarProps {
   breadcrumbSection: string;
@@ -178,8 +197,9 @@ export function TopBar({
                 onClick={() => setProfileOpen(false)}
                 className="block rounded-md px-2.5 py-1.5 text-xs text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
               >
-                Outlook & Settings
+                Settings
               </Link>
+              <SignOutMenuButton onDone={() => setProfileOpen(false)} />
             </div>
           ) : null}
         </div>

@@ -8,11 +8,14 @@
 | **Phase 1** | Foundation | **Completed** | Verified 2026-12-13: PostgreSQL healthy (`SELECT 1` + `/api/v1/health/ready` connected), Alembic at `0001_initial (head)`, all 14 tables present, `pytest` (3/3), `ruff` (0 errors), `vitest` (2/2), `tsc -b && vite build` passed, live `uvicorn` + `vite` startup verified. |
 | **Phase 2** | Microsoft Auth & Ingestion | **Completed (Mocked; Live Entra Pending)** | MSAL auth-code flow (`Mail.Read` only), Fernet-encrypted token cache, HTTP-only session + CSRF, HTTPX Graph connector, bounded initial + delta sync, owner isolation, and disconnect verified via mocked Graph/MSAL tests (`pytest` 6/6, `ruff` 0 errors). Live Entra ID test awaits tenant app registration. |
 | **Phase 3** | Intelligence Engine | **Completed (Mocked/Deterministic; Live Validation Pending)** | Normalization, data-driven filtering, deduplication, multi-announcement extraction, deterministic fallback + MockLLMAdapter + HttpLLMAdapter, PII redaction, privacy rules, PostgreSQL job queue + worker. Phase 3.5 & 3.6 quality hardening completed (`pytest` 27/28 passed, 1 skipped without PG). See `docs/PHASE_3_6_QUALITY_HARDENING_REPORT.md`. |
-| **Phase 4** | Student Dashboard | Pending | Feed, details, search, filters, bookmarks, preferences, Outlook sync UI. |
-| **Phase 5** | Personal Pilot & Hardening | Pending | Evaluation metrics, cost tracking, retention, deletion, security audit. |
-| **Phase 6** | Multi-User & Shared Feed | Pending | Multi-student isolation, cross-source deduplication, `PUBLIC`/`COHORT` feeds, moderation UI. |
-| **Phase 7** | Personalization | Pending | Eligibility filtering, transparent rules-based ranking, deadline prioritization. |
-| **Phase 8** | Production Readiness | Pending | Deployment, HTTPS, backups, monitoring, rate limits, runbooks. |
+| **Phase 4** | Student Dashboard & Personalization | **Completed** | Milestones 1–4 completed: custom SVG brand & landing page, three-column light/dark dashboard, PostgreSQL announcement APIs, persistent profiles/preferences/bookmarks (`0003_profile_preferences`), and deterministic 0–100 recommendation engine. |
+| **Phase 4.5.0** | Institutional Access & Admin Architecture Audit | **Completed** | Audited codebase and produced `docs/PHASE_4_5_ARCHITECTURE_AUDIT.md`. |
+| **Phase 4.5.1** | Independent Auth & Secure Account Foundation | **Completed** | Migration `0004_auth_status_roles`, Argon2id student registration (`@abes.ac.in`), login, `session_version` revocation, CSRF, rate limiting, closed anonymous feed access, `cohort_verified` boundary, `/login`, `/register`, `/pending-approval` (`pytest` 43/43, `vitest` 12/12). |
+| **Phase 4.5.2** | Account Approval, Roles & Access Control | Pending | CLI admin provisioning, approval/rejection/suspension workflows, audit logging. |
+| **Phase 4.5.3** | Admin Dashboard & Moderation | Pending | Protected `/admin` console for student approvals, candidate editing, and publication. |
+| **Phase 4.5.4** | Multi-Source Ingestion & Manual Import | Pending | Migration `0005`, `.msg`/`.eml` batch upload into existing worker pipeline, Graph management. |
+| **Phase 4.5.5** | End-to-End Verification & Pilot Readiness | Pending | Security/privacy regression suite, migration checks, pilot runbook. |
+| **Phase 5** | Controlled ABES College Pilot | Pending | Begins only after Phase 4.5.5 sign-off. |
 
 ---
 

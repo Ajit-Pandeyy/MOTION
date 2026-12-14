@@ -43,8 +43,8 @@ def _to_summary(a: Announcement) -> AnnouncementSummaryResponse:
 
 
 def _is_cohort_eligible(announcement: Announcement, profile: UserProfile | None) -> bool:
-    """Fail-closed cohort eligibility check."""
-    if profile is None:
+    """Fail-closed cohort eligibility check; requires admin-verified cohort attributes."""
+    if profile is None or not profile.cohort_verified:
         return False
 
     req_branches = [b.lower() for b in (announcement.branches_json or [])]

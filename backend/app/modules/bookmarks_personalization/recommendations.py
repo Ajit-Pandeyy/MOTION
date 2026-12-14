@@ -83,8 +83,12 @@ def _passes_hard_eligibility(
         if not (announcement.category == "workshops_events" and st is not None and st >= now):
             return False
 
-    # 2. Enforce explicit branch/year/semester restrictions if profile has those values
-    if profile is not None:
+    # 2. Enforce verified cohort eligibility for COHORT-restricted announcements
+    if announcement.visibility == "COHORT" and (profile is None or not profile.cohort_verified):
+        return False
+
+    # 3. Enforce explicit branch/year/semester restrictions only when cohort is verified
+    if profile is not None and profile.cohort_verified:
         req_branches = [b.lower() for b in (announcement.branches_json or [])]
         if req_branches and profile.branch and profile.branch.lower() not in req_branches:
             return False

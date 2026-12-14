@@ -47,14 +47,45 @@ def phase2_env(tmp_path):
     app.dependency_overrides[get_settings] = lambda: test_settings
 
     # Also override get_graph_client inside mail_connections.router via monkeypatch in tests if needed
+    with TestingSessionLocal() as db:
+        inst = Institution(
+            name="ABES Engineering College",
+            slug="abes",
+            domain="abes.ac.in",
+            timezone="Asia/Kolkata",
+            settings_json={},
+        )
+        db.add(inst)
+        db.flush()
+        admin = User(
+            institution_id=inst.id,
+            email="admin@abes.ac.in",
+            display_name="Admin User",
+            role="admin",
+            account_status="approved",
+            is_active=True,
+        )
+        db.add(admin)
+        db.commit()
+        admin_id = str(admin.id)
+        inst_id = str(inst.id)
+
     client = TestClient(app)
+    from app.core.security import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, sign_payload
+
+    admin_cookie = sign_payload(
+        {"user_id": admin_id, "institution_id": inst_id, "session_version": 1},
+        test_settings.secret_key,
+    )
+    client.cookies.set(SESSION_COOKIE_NAME, admin_cookie)
+    client.cookies.set(CSRF_COOKIE_NAME, "phase2-csrf")
     yield client, TestingSessionLocal, test_settings, mock_graph
 
 
 def test_msal_login_callback_encrypts_token_cache_and_sets_httponly_cookie(phase2_env) -> None:
     client, session_factory, test_settings, _ = phase2_env
 
-    # 1. Start login
+    # 1. Start admin mailbox connection
     start = client.get("/api/v1/auth/microsoft/login")
     assert start.status_code == 200
     payload = start.json()
@@ -63,7 +94,7 @@ def test_msal_login_callback_encrypts_token_cache_and_sets_httponly_cookie(phase
     assert "Mail.Send" not in payload["authorization_url"]
     assert "Mail.ReadWrite" not in payload["authorization_url"]
 
-    # 2. Callback with matching state
+    # 2. Callback with matching state binds MailConnection to admin without issuing a student session
     cb = client.get(
         "/api/v1/auth/microsoft/callback",
         params={"code": "mock-auth-code", "state": payload["state"]},
@@ -72,10 +103,7 @@ def test_msal_login_callback_encrypts_token_cache_and_sets_httponly_cookie(phase
     assert cb.status_code == 200
     cb_data = cb.json()
     assert cb_data["status"] == "connected"
-    assert cb_data["user"]["email"] == "student@college.edu"
-
-    # HTTP-only session cookie must be set
-    assert "motion_session" in cb.cookies
+    assert "mail_connection_id" in cb_data
 
     # 3. Verify encrypted token cache in DB
     with session_factory() as db:
@@ -98,7 +126,7 @@ def test_initial_and_incremental_delta_sync_are_idempotent(phase2_env, monkeypat
         params={"code": "mock-auth-code", "state": start["state"]},
         headers={"Accept": "application/json"},
     ).json()
-    csrf = cb["csrf_token"]
+    csrf = "phase2-csrf"
     conn_id = cb["mail_connection_id"]
 
     # Sync without CSRF must fail
@@ -169,7 +197,7 @@ def test_owner_isolation_and_disconnect_wipes_tokens(phase2_env) -> None:
         params={"code": "mock-auth-code", "state": start["state"]},
         headers={"Accept": "application/json"},
     ).json()
-    csrf = cb["csrf_token"]
+    csrf = "phase2-csrf"
     conn_id = cb["mail_connection_id"]
 
     # Create another user's mail connection in DB

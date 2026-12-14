@@ -55,6 +55,7 @@ def rec_env(tmp_path):
             email="cse@demo.edu",
             display_name="CSE Student",
             role="student",
+            account_status="approved",
             is_active=True,
         )
         empty_user = User(
@@ -62,6 +63,7 @@ def rec_env(tmp_path):
             email="empty@demo.edu",
             display_name="New Student",
             role="student",
+            account_status="approved",
             is_active=True,
         )
         db.add_all([cse_user, empty_user])
@@ -75,6 +77,7 @@ def rec_env(tmp_path):
                 academic_year=3,
                 graduation_year=2027,
                 semester=6,
+                cohort_verified=True,
                 skills_json=["Python", "Kubernetes"],
                 career_goals="Backend SDE internships and cloud systems",
                 interests_json=["Cloud", "Open Source"],
@@ -191,7 +194,7 @@ def rec_env(tmp_path):
 
 
 def _login(client: TestClient, settings: Settings, user_id: str, inst_id: str) -> None:
-    cookie = sign_payload({"user_id": user_id, "institution_id": inst_id}, settings.secret_key)
+    cookie = sign_payload({"user_id": user_id, "institution_id": inst_id, "session_version": 1}, settings.secret_key)
     client.cookies.set(SESSION_COOKIE_NAME, cookie)
 
 

@@ -5,6 +5,8 @@ import json
 import secrets
 from datetime import UTC, datetime, timedelta
 
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from cryptography.fernet import Fernet, InvalidToken
 
 from app.core.config import Settings
@@ -79,3 +81,26 @@ def generate_csrf_token() -> str:
 def verify_csrf(cookie_token: str | None, header_token: str | None) -> None:
     if not cookie_token or not header_token or not hmac.compare_digest(cookie_token, header_token):
         raise AuthorizationError("Invalid or missing CSRF token.", code="csrf_invalid")
+
+
+_password_hasher = PasswordHasher()
+_DUMMY_HASH = _password_hasher.hash("motion-constant-time-dummy-password")
+
+
+def hash_password(password: str) -> str:
+    """Hash a password using Argon2id with a random per-user salt."""
+    return _password_hasher.hash(password)
+
+
+def verify_password(password_hash: str | None, password: str) -> bool:
+    """Verify a password against an Argon2id hash with constant-time dummy fallback."""
+    if not password_hash:
+        try:
+            _password_hasher.verify(_DUMMY_HASH, password)
+        except (VerifyMismatchError, VerificationError, InvalidHashError):
+            pass
+        return False
+    try:
+        return bool(_password_hasher.verify(password_hash, password))
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
+        return False

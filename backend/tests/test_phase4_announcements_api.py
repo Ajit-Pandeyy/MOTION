@@ -50,6 +50,7 @@ def phase4_api(tmp_path):
             email="cse@demo.edu",
             display_name="CSE Student",
             role="student",
+            account_status="approved",
             is_active=True,
         )
         ece_user = User(
@@ -57,13 +58,32 @@ def phase4_api(tmp_path):
             email="ece@demo.edu",
             display_name="ECE Student",
             role="student",
+            account_status="approved",
             is_active=True,
         )
         db.add_all([cse_user, ece_user])
         db.flush()
 
-        db.add(UserProfile(user_id=cse_user.id, branch="CSE", graduation_year=2027, semester=6, interests_json=[]))
-        db.add(UserProfile(user_id=ece_user.id, branch="ECE", graduation_year=2028, semester=4, interests_json=[]))
+        db.add(
+            UserProfile(
+                user_id=cse_user.id,
+                branch="CSE",
+                graduation_year=2027,
+                semester=6,
+                cohort_verified=True,
+                interests_json=[],
+            )
+        )
+        db.add(
+            UserProfile(
+                user_id=ece_user.id,
+                branch="ECE",
+                graduation_year=2028,
+                semester=4,
+                cohort_verified=True,
+                interests_json=[],
+            )
+        )
 
         # 1. PUBLIC published hackathon
         pub_hack = Announcement(
@@ -145,39 +165,40 @@ def phase4_api(tmp_path):
 
 def test_unauthenticated_feed_fails_closed_on_cohort_and_excludes_personal(phase4_api) -> None:
     client, _, _, ids = phase4_api
-    resp = client.get("/api/v1/announcements")
-    assert resp.status_code == 200
-    data = resp.json()
-    returned_ids = {item["id"] for item in data["items"]}
-
-    assert ids["pub_hack_id"] in returned_ids
-    assert ids["cohort_intern_id"] not in returned_ids
-    assert ids["personal_id"] not in returned_ids
-
-    # Ensure zero source/internal leakage
-    for item in data["items"]:
-        assert "raw_body_text" not in item
-        assert "owner_user_id" not in item
-        assert "canonical_fingerprint" not in item
-
-    # Detail for COHORT or PERSONAL when unauthenticated -> 404
-    assert client.get(f"/api/v1/announcements/{ids['cohort_intern_id']}").status_code == 404
-    assert client.get(f"/api/v1/announcements/{ids['personal_id']}").status_code == 404
+    # Anonymous callers must receive 401 on all institutional announcement endpoints
+    assert client.get("/api/v1/announcements").status_code == 401
+    assert client.get("/api/v1/announcements/categories").status_code == 401
+    assert client.get("/api/v1/announcements/upcoming").status_code == 401
+    assert client.get(f"/api/v1/announcements/{ids['pub_hack_id']}").status_code == 401
+    assert client.get(f"/api/v1/announcements/{ids['cohort_intern_id']}").status_code == 401
+    assert client.get(f"/api/v1/announcements/{ids['personal_id']}").status_code == 401
 
 
 def test_cohort_visibility_enforced_for_eligible_vs_ineligible_students(phase4_api) -> None:
     client, _, settings, ids = phase4_api
 
     # Eligible CSE student sees COHORT internship, but NOT PERSONAL in general feed
-    cse_cookie = sign_payload({"user_id": ids["cse_user_id"], "institution_id": ids["inst_id"]}, settings.secret_key)
+    cse_cookie = sign_payload(
+        {"user_id": ids["cse_user_id"], "institution_id": ids["inst_id"], "session_version": 1},
+        settings.secret_key,
+    )
     client.cookies.set(SESSION_COOKIE_NAME, cse_cookie)
     cse_resp = client.get("/api/v1/announcements").json()
     cse_ids = {item["id"] for item in cse_resp["items"]}
     assert ids["cohort_intern_id"] in cse_ids
     assert ids["personal_id"] not in cse_ids
 
+    # Ensure zero source/internal leakage
+    for item in cse_resp["items"]:
+        assert "raw_body_text" not in item
+        assert "owner_user_id" not in item
+        assert "canonical_fingerprint" not in item
+
     # Ineligible ECE student does NOT see CSE COHORT internship
-    ece_cookie = sign_payload({"user_id": ids["ece_user_id"], "institution_id": ids["inst_id"]}, settings.secret_key)
+    ece_cookie = sign_payload(
+        {"user_id": ids["ece_user_id"], "institution_id": ids["inst_id"], "session_version": 1},
+        settings.secret_key,
+    )
     client.cookies.set(SESSION_COOKIE_NAME, ece_cookie)
     ece_resp = client.get("/api/v1/announcements").json()
     ece_ids = {item["id"] for item in ece_resp["items"]}
@@ -187,7 +208,12 @@ def test_cohort_visibility_enforced_for_eligible_vs_ineligible_students(phase4_a
 
 
 def test_search_category_pagination_sorting_and_upcoming_semantics(phase4_api) -> None:
-    client, _, _, ids = phase4_api
+    client, _, settings, ids = phase4_api
+    ece_cookie = sign_payload(
+        {"user_id": ids["ece_user_id"], "institution_id": ids["inst_id"], "session_version": 1},
+        settings.secret_key,
+    )
+    client.cookies.set(SESSION_COOKIE_NAME, ece_cookie)
 
     # Pagination
     p1 = client.get("/api/v1/announcements", params={"page": 1, "page_size": 1}).json()
