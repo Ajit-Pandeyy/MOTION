@@ -1,86 +1,147 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Badge } from "../components/ui/Badge";
-import { Card } from "../components/ui/Card";
+import { useMemo, useState } from "react";
+import { AnnouncementCard } from "../components/announcements/AnnouncementCard";
+import type { DashboardShellContext } from "../components/layout/DashboardShell";
 import { StateBlock } from "../components/ui/StateBlock";
+import { CATEGORY_META, type AnnouncementCategorySlug } from "../types/announcement";
 
-interface HealthState {
-  status: "loading" | "ready" | "error";
-  app?: string;
-  environment?: string;
+type FeedTab = "for_you" | "latest" | "deadlines";
+
+interface DashboardPageProps {
+  ctx: DashboardShellContext;
+  forcedCategory?: AnnouncementCategorySlug;
+  savedOnly?: boolean;
+  heading?: string;
+  subtitle?: string;
 }
 
-export function DashboardPage() {
-  const [health, setHealth] = useState<HealthState>({ status: "loading" });
+export function DashboardPage({
+  ctx,
+  forcedCategory,
+  savedOnly = false,
+  heading = "Overview",
+  subtitle = "Stay in the motion — curated campus opportunities, deadlines, and institutional updates.",
+}: DashboardPageProps) {
+  const [activeTab, setActiveTab] = useState<FeedTab>("for_you");
+  const [selectedCategory, setSelectedCategory] = useState<AnnouncementCategorySlug | "all">("all");
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/v1/health")
-      .then((res) => {
-        if (!res.ok) throw new Error("Health check failed");
-        return res.json();
-      })
-      .then((data) => {
-        if (active) {
-          setHealth({
-            status: "ready",
-            app: data.app,
-            environment: data.environment,
-          });
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setHealth({ status: "error" });
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const effectiveCategory = forcedCategory ?? selectedCategory;
+
+  const filteredAnnouncements = useMemo(() => {
+    const q = ctx.searchQuery.trim().toLowerCase();
+    return ctx.announcements.filter((item) => {
+      if (savedOnly && !ctx.savedIds.includes(item.id)) return false;
+      if (effectiveCategory !== "all" && item.category !== effectiveCategory) return false;
+      if (!forcedCategory && !savedOnly) {
+        if (activeTab === "for_you" && !item.isForYou) return false;
+        if (activeTab === "deadlines" && !item.deadlineAt) return false;
+      }
+      if (q) {
+        const hay = `${item.title} ${item.description} ${item.organizer} ${item.tags.join(" ")}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [ctx.announcements, ctx.savedIds, ctx.searchQuery, savedOnly, effectiveCategory, forcedCategory, activeTab]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-3xl space-y-6">
+      {/* Page Heading & Intro */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="micro-label">Overview</p>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-            Student Dashboard
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+            {heading}
           </h1>
+          <p className="mt-1 text-[13px] text-[var(--color-text-secondary)]">{subtitle}</p>
         </div>
-        {health.status === "ready" ? (
-          <Badge tone="success">API Connected ({health.environment})</Badge>
-        ) : health.status === "loading" ? (
-          <Badge tone="neutral">Checking API...</Badge>
-        ) : (
-          <Badge tone="warning">Backend Offline</Badge>
-        )}
+        <span className="rounded-[var(--radius-full)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-2.5 py-1 text-[11px] text-[var(--color-text-muted)]">
+          Mock preview data
+        </span>
       </div>
 
-      <StateBlock
-        eyebrow="Outlook Connection"
-        title="No authorized mailbox connected yet"
-        description="Connect your college Outlook account in Settings once Microsoft Entra ID credentials are configured in Phase 2. Raw source emails remain strictly owner-scoped."
-        action={
-          <Link
-            to="/settings"
-            className="inline-flex items-center rounded-[var(--radius-md)] bg-[var(--color-accent)] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[var(--color-accent-hover)]"
-          >
-            Go to Outlook Settings
-          </Link>
-        }
-      />
-
-      <Card>
-        <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] pb-3">
-          <p className="micro-label">Recent Announcements</p>
-          <span className="text-xs text-[var(--color-text-muted)] tabular-nums">0 items</span>
+      {/* Feed Navigation Tabs (Overview / All Updates) */}
+      {!forcedCategory && !savedOnly ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-3">
+          <div className="flex items-center gap-1" role="tablist" aria-label="Feed view">
+            {(
+              [
+                { id: "for_you", label: "For You" },
+                { id: "latest", label: "Latest" },
+                { id: "deadlines", label: "Upcoming Deadlines" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-medium transition-colors ${
+                  activeTab === tab.id
+                    ? "bg-[var(--color-bg-active)] text-[var(--color-text-primary)]"
+                    : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
+            {filteredAnnouncements.length} items
+          </span>
         </div>
-        <p className="pt-4 text-sm text-[var(--color-text-secondary)]">
-          Verified announcements will appear here after mailbox ingestion and extraction are
-          enabled in Phases 2–3.
-        </p>
-      </Card>
+      ) : null}
+
+      {/* Category Filter Pills */}
+      {!forcedCategory ? (
+        <div className="flex flex-wrap gap-1.5" aria-label="Category filters">
+          <button
+            type="button"
+            onClick={() => setSelectedCategory("all")}
+            className={`rounded-[var(--radius-full)] px-3 py-1 text-xs font-medium transition-colors ${
+              selectedCategory === "all"
+                ? "bg-[var(--color-text-primary)] text-[var(--color-bg-canvas)]"
+                : "bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+            }`}
+          >
+            All Categories
+          </button>
+          {(Object.keys(CATEGORY_META) as AnnouncementCategorySlug[]).map((slug) => (
+            <button
+              key={slug}
+              type="button"
+              onClick={() => setSelectedCategory(slug)}
+              className={`rounded-[var(--radius-full)] px-3 py-1 text-xs font-medium transition-colors ${
+                selectedCategory === slug
+                  ? "bg-[var(--color-text-primary)] text-[var(--color-bg-canvas)]"
+                  : "bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+              }`}
+            >
+              {CATEGORY_META[slug].shortLabel}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {/* Announcement Feed */}
+      {filteredAnnouncements.length === 0 ? (
+        <StateBlock
+          eyebrow="No matches"
+          title="No announcements match the current view"
+          description="Try clearing your search filter or switching to Latest to browse all available preview announcements."
+        />
+      ) : (
+        <div className="space-y-3">
+          {filteredAnnouncements.map((item) => (
+            <AnnouncementCard
+              key={item.id}
+              item={item}
+              isSaved={ctx.savedIds.includes(item.id)}
+              onToggleSave={ctx.onToggleSave}
+              onOpenDetails={ctx.onSelectAnnouncement}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
