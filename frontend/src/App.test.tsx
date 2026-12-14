@@ -56,10 +56,17 @@ interface MockOptions {
   shouldFail?: boolean;
   authenticated?: boolean;
   bookmarkFail?: boolean;
+  recFail?: boolean;
 }
 
 function mockApiFetch(opts: MockOptions = {}) {
-  const { items = SAMPLE_API_ITEMS, shouldFail = false, authenticated = false, bookmarkFail = false } = opts;
+  const {
+    items = SAMPLE_API_ITEMS,
+    shouldFail = false,
+    authenticated = false,
+    bookmarkFail = false,
+    recFail = false,
+  } = opts;
   let savedIds = ["11111111-1111-1111-1111-111111111111"];
   let profile = {
     full_name: "Ajit Pandey",
@@ -187,6 +194,62 @@ function mockApiFetch(opts: MockOptions = {}) {
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
     }
+    if (url.includes("/api/v1/recommendations/next-moves")) {
+      if (recFail) {
+        return new Response(JSON.stringify({ error: { message: "Recommendation service error" } }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify(
+          items.slice(0, 2).map((a, idx) => ({
+            announcement: a,
+            action_label: idx === 0 ? "Apply before deadline" : "Explore opportunity",
+            reason:
+              idx === 0
+                ? "Recommended because it matches your Hackathons & Competitions preferences and has an approaching deadline."
+                : "Recommended because it aligns with your Backend systems career goals.",
+            score: idx === 0 ? 84.5 : 68.0,
+            urgency: idx === 0 ? "soon" : "normal",
+          }))
+        ),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    if (url.includes("/api/v1/recommendations")) {
+      if (recFail) {
+        return new Response(JSON.stringify({ error: { message: "Recommendation service error" } }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          items: items.map((a, idx) => ({
+            announcement: a,
+            score: idx === 0 ? 84.5 : 68.0,
+            reasons: [
+              idx === 0
+                ? "Recommended because it matches your Hackathons & Competitions preferences and Python interests."
+                : "Recommended because it aligns with your Backend systems career goals.",
+            ],
+            matched_criteria: idx === 0 ? ["hackathons_competitions", "Python"] : ["Backend systems"],
+          })),
+          pagination: {
+            page: 1,
+            page_size: 6,
+            total_items: items.length,
+            total_pages: 1,
+            has_next: false,
+            has_prev: false,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
     return new Response("{}", { status: 200 });
   });
 }
@@ -301,5 +364,26 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /switch to dark theme/i }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+  });
+
+  it("loads authenticated personalized recommendations, reasons, and Next Moves on Overview", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true });
+    renderWithProviders("/dashboard");
+    await waitFor(() => {
+      expect(screen.getByText(/matches your Hackathons & Competitions preferences and Python interests/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Apply before deadline/i)).toBeInTheDocument();
+    expect(screen.getByText(/matches your Hackathons & Competitions preferences and has an approaching deadline/i)).toBeInTheDocument();
+  });
+
+  it("renders error and Retry when authenticated recommendation API fails", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true, recFail: true });
+    renderWithProviders("/dashboard");
+    await waitFor(() => {
+      expect(screen.getByText(/Unable to load announcements/i)).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
   });
 });

@@ -1,8 +1,14 @@
 import { ArrowUpRight, Bookmark } from "lucide-react";
 import { CATEGORY_META, type AnnouncementItem } from "../../types/announcement";
 
+export interface PickedForYouEntry {
+  item: AnnouncementItem;
+  reason?: string;
+}
+
 interface PickedForYouSectionProps {
   items: AnnouncementItem[];
+  reasonsById?: Record<string, string>;
   savedIds: string[];
   onToggleSave: (id: string) => void;
   onOpenDetails: (item: AnnouncementItem) => void;
@@ -10,6 +16,7 @@ interface PickedForYouSectionProps {
 
 export function PickedForYouSection({
   items,
+  reasonsById,
   savedIds,
   onToggleSave,
   onOpenDetails,
@@ -65,6 +72,11 @@ export function PickedForYouSection({
                   >
                     {item.title}
                   </button>
+                  {reasonsById?.[item.id] ? (
+                    <p className="mt-0.5 truncate text-[11px] text-[var(--color-accent)]">
+                      {reasonsById[item.id]}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">
