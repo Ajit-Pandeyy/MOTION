@@ -52,7 +52,7 @@ open ../SDP/sample_emails/normalized_real/eval_viewer.html
 
 ---
 
-## 5. Known Remaining Limitations
-1. **Event Date vs. Deadline Distinction (`REAL-11`):** When an email contains only an event date (e.g., `10th December, 2026`) and no deadline keyword, deterministic regex stores it in `deadline_at` rather than `start_at`; `HttpLLMAdapter` resolves this semantically when live LLM extraction is enabled.
+## 5. Known Remaining Limitations (Updated Phase 3.6)
+1. **Event Date vs. Deadline Distinction:** Resolved in Phase 3.6 (`_extract_dates_and_deadline` now populates `start_at`/`end_at` for event dates and `deadline_at` only on explicit deadline cues; `REAL-02`, `REAL-06`, `REAL-07`, `REAL-11` now report `deadline_at=None`).
 2. **Attachments (`REAL-08`):** Seating plans/schedules inside `.xlsx`/`.pdf` attachments are not parsed in the MVP.
-3. **Migration `0002_subcategory`:** Tested in isolation (`upgrade` + `downgrade`); awaiting approval before running `alembic upgrade head` on the live local PostgreSQL DB.
+3. **Migration `0002_subcategory`:** Tested in isolation (`upgrade` + `downgrade`); awaiting approval before running `alembic upgrade head` on the live local PostgreSQL DB. See [PHASE_3_6_QUALITY_HARDENING_REPORT.md](file:///Users/ajterminator45/Desktop/MOTION/docs/PHASE_3_6_QUALITY_HARDENING_REPORT.md) for the full data model gap analysis.

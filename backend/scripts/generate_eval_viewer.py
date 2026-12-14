@@ -146,6 +146,8 @@ def run_evaluation_and_build_html() -> Path:
                             "category": c.category,
                             "subcategory": c.subcategory,
                             "tags": c.tags_json or [],
+                            "start_at": c.start_at.isoformat() if c.start_at else None,
+                            "end_at": c.end_at.isoformat() if c.end_at else None,
                             "deadline": c.deadline_at.isoformat() if c.deadline_at else None,
                             "timing_raw": c.timing_raw_text,
                             "eligibility": c.eligibility_text,
@@ -237,7 +239,10 @@ def run_evaluation_and_build_html() -> Path:
                 <h3 style="margin:4px 0;font-size:15px;">${{esc(a.title)}}</h3>
                 <p style="font-size:13px;color:#374151;margin:4px 0 8px;">${{esc(a.description.slice(0, 320))}}${{a.description.length > 320 ? "…" : ""}}</p>
                 <div class="grid">
-                  <div><strong>Deadline:</strong> ${{esc(a.deadline || a.timing_raw || "None")}}</div>
+                  <div><strong>Event Start:</strong> ${{esc(a.start_at || "None")}}</div>
+                  <div><strong>Event End:</strong> ${{esc(a.end_at || "None")}}</div>
+                  <div><strong>Deadline:</strong> ${{esc(a.deadline || "None")}}</div>
+                  <div><strong>Timing Raw:</strong> ${{esc(a.timing_raw || "None")}}</div>
                   <div><strong>Branches:</strong> ${{esc(a.branches.join(", ") || "Unspecified")}}</div>
                   <div><strong>Semesters:</strong> ${{esc(a.semesters.join(", ") || "Unspecified")}}</div>
                   <div><strong>URL:</strong> ${{a.registration_url ? `<a href="${{esc(a.registration_url)}}" target="_blank" rel="noreferrer">${{esc(a.registration_url)}}</a>` : "None"}}</div>

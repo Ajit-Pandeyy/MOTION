@@ -26,14 +26,39 @@ HUMAN_DATE_RE = re.compile(
     r",?\s+(20\d{2})\b",
     re.IGNORECASE,
 )
+DATE_RANGE_RE = re.compile(
+    r"\b(\d{1,2})\s*(?:st|nd|rd|th)?\s*[–-]\s*(\d{1,2})\s*(?:st|nd|rd|th)?\s+"
+    r"(January|February|March|April|May|June|July|August|September|October|November|December)"
+    r",?\s+(20\d{2})\b",
+    re.IGNORECASE,
+)
 URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+", re.IGNORECASE)
 SECTION_SPLIT_RE = re.compile(r"\n\s*(?:---+|===+|(?=\d+\.\s+[A-Z0-9]))\s*")
 FOOTER_CUT_RE = re.compile(
     r"\n\s*(?:WHAT YOU SHOULD DO:|Regards,|From:\s)",
     re.IGNORECASE,
 )
-BRANCH_KEYWORDS = ["CSE", "ECE", "EEE", "ME", "CE", "IT", "AI", "DS", "B.Tech"]
+EXPLICIT_BRANCH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("CSE", re.compile(r"\bCSE\b")),
+    ("CSE-DS", re.compile(r"\bCSE\s*[–-]\s*(?:DS|Data\s+Science)\b", re.IGNORECASE)),
+    ("ECE", re.compile(r"\bECE\b")),
+    ("EEE", re.compile(r"\bEEE\b")),
+    ("IT", re.compile(r"(?:\b(?:CSE|ECE|B\.?Tech|Branch(?:es)?)\s*[,/&]\s*IT\b|\bIT\s*[,/&]\s*(?:CSE|ECE)\b)")),
+    ("ME", re.compile(r"(?:\b(?:CSE|ECE|B\.?Tech|Branch(?:es)?)\s*[,/&]\s*ME\b|\bDepartment\s+of\s+ME\b)")),
+    ("CE", re.compile(r"(?:\b(?:CSE|ECE|B\.?Tech|Branch(?:es)?)\s*[,/&]\s*CE\b|\bDepartment\s+of\s+CE\b)")),
+    ("B.Tech", re.compile(r"\bB\.?\s*Tech\.?\b", re.IGNORECASE)),
+    ("MCA", re.compile(r"\bMCA\b")),
+    ("BCA", re.compile(r"\bBCA\b")),
+]
 SEMESTER_RE = re.compile(r"\b([1-8])(?:st|nd|rd|th)\s+sem(?:ester)?\b", re.IGNORECASE)
+DEADLINE_CUE_RE = re.compile(
+    r"\b(?:deadline|last\s+date|closes|apply\s+by|submit\s+by|due\s+(?:on|by)|register\s+by)\b",
+    re.IGNORECASE,
+)
+EVENT_DATE_CUE_RE = re.compile(
+    r"\b(?:dates?|event\s+dates?|hackathon\s+dates?|held\s+on|scheduled\s+on)\b",
+    re.IGNORECASE,
+)
 
 EXTRACTION_SYSTEM_PROMPT = (
     "You are a structured information extractor for college student announcements. "
@@ -163,37 +188,74 @@ def _detect_mode(text: str) -> str | None:
     return None
 
 
-def _extract_deadline(text: str, tz_name: str) -> tuple[datetime | None, str | None]:
+def _parse_single_date(segment: str, tz: ZoneInfo) -> tuple[datetime | None, str | None]:
+    iso_match = ISO_DATE_RE.search(segment)
+    if iso_match:
+        raw = iso_match.group(1)
+        dt = datetime.strptime(raw, "%Y-%m-%d").replace(hour=0, minute=0, tzinfo=tz)
+        return dt, raw
+
+    human_match = HUMAN_DATE_RE.search(segment)
+    if human_match:
+        day_str, month_str, year_str = human_match.groups()
+        raw = human_match.group(0)
+        dt = datetime.strptime(f"{int(day_str)} {month_str} {year_str}", "%d %B %Y").replace(
+            hour=0, minute=0, tzinfo=tz
+        )
+        return dt, raw
+    return None, None
+
+
+def _extract_dates_and_deadline(
+    text: str, tz_name: str
+) -> tuple[datetime | None, datetime | None, datetime | None, str | None]:
+    """Extract (start_at, end_at, deadline_at, timing_raw_text) without conflating event dates with deadlines."""
     try:
         tz = ZoneInfo(tz_name)
     except Exception:
         tz = ZoneInfo("UTC")
 
-    def _find_date_in(segment: str) -> tuple[datetime | None, str | None]:
-        iso_match = ISO_DATE_RE.search(segment)
-        if iso_match:
-            raw = iso_match.group(1)
-            dt = datetime.strptime(raw, "%Y-%m-%d").replace(hour=23, minute=59, tzinfo=tz)
-            return dt, raw
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+    deadline_at: datetime | None = None
+    timing_raw: str | None = None
 
-        human_match = HUMAN_DATE_RE.search(segment)
-        if human_match:
-            day_str, month_str, year_str = human_match.groups()
-            raw = human_match.group(0)
-            dt = datetime.strptime(f"{int(day_str)} {month_str} {year_str}", "%d %B %Y").replace(
-                hour=23, minute=59, tzinfo=tz
-            )
-            return dt, raw
-        return None, None
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
 
-    # Prefer explicit deadline lines over general event-date lines
-    for line in text.splitlines():
-        if any(k in line.lower() for k in ("deadline", "last date", "closes", "apply by")):
-            dt, raw = _find_date_in(line)
+    # 1. Explicit deadline lines (or label line followed by date on next line)
+    for idx, line in enumerate(lines):
+        if DEADLINE_CUE_RE.search(line):
+            dt, raw = _parse_single_date(line, tz)
+            if dt is None and idx + 1 < len(lines):
+                dt, raw = _parse_single_date(lines[idx + 1], tz)
             if dt is not None:
-                return dt, raw
+                deadline_at = dt
+                timing_raw = raw
+                break
 
-    return _find_date_in(text)
+    # 2. Event date ranges (e.g., "14th–18th December 2026", "5–6 February 2027")
+    range_match = DATE_RANGE_RE.search(text)
+    if range_match:
+        d1, d2, month_str, year_str = range_match.groups()
+        start_at = datetime.strptime(f"{int(d1)} {month_str} {year_str}", "%d %B %Y").replace(
+            hour=0, minute=0, tzinfo=tz
+        )
+        end_at = datetime.strptime(f"{int(d2)} {month_str} {year_str}", "%d %B %Y").replace(hour=0, minute=0, tzinfo=tz)
+        if timing_raw is None:
+            timing_raw = range_match.group(0)
+
+    # 3. Single event date line (only if start_at not already set by range)
+    if start_at is None:
+        for line in lines:
+            if EVENT_DATE_CUE_RE.search(line) and not DEADLINE_CUE_RE.search(line):
+                dt, raw = _parse_single_date(line, tz)
+                if dt is not None:
+                    start_at = dt
+                    if timing_raw is None:
+                        timing_raw = raw
+                    break
+
+    return start_at, end_at, deadline_at, timing_raw
 
 
 class DeterministicFallbackExtractor:
@@ -243,10 +305,10 @@ class DeterministicFallbackExtractor:
                     continue
                 seen_urls.add(norm_url)
 
-            deadline_at, timing_raw = _extract_deadline(section, institution_timezone)
+            start_at, end_at, deadline_at, timing_raw = _extract_dates_and_deadline(section, institution_timezone)
             mode = _detect_mode(section)
 
-            branches = [b for b in BRANCH_KEYWORDS if re.search(rf"\b{re.escape(b)}\b", section, re.IGNORECASE)]
+            branches = [name for name, pat in EXPLICIT_BRANCH_PATTERNS if pat.search(section)]
             semesters = sorted({int(m.group(1)) for m in SEMESTER_RE.finditer(section)})
 
             items.append(
@@ -257,6 +319,8 @@ class DeterministicFallbackExtractor:
                     category=category,
                     subcategory=subcategory,
                     registration_url=reg_url,
+                    start_at=start_at,
+                    end_at=end_at,
                     deadline_at=deadline_at,
                     timing_raw_text=timing_raw,
                     mode=mode,  # type: ignore[arg-type]

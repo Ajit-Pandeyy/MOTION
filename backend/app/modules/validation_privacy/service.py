@@ -11,6 +11,12 @@ ROLL_RE = re.compile(
     re.IGNORECASE,
 )
 
+PUBLIC_ORGANIZER_CUE_RE = re.compile(
+    r"(?:for\s+event[- ]related\s+queries|feel\s+free\s+to\s+contact|organis(?:ing|er)\s+team|"
+    r"helpline|lost\s*&\s*found\s+department|office:\s*\+?\d)",
+    re.IGNORECASE,
+)
+
 PERSONAL_NOTICE_KEYWORDS = [
     "personal notice",
     "library book",
@@ -33,24 +39,50 @@ class PrivacyValidationResult:
     recommended_visibility: str  # PERSONAL (always PERSONAL in personal pilot)
 
 
-def redact_pii(text: str) -> tuple[str, list[str]]:
-    """Deterministically redact personal identifiers before any external LLM call."""
-    flags: list[str] = []
-    redacted = text
+def redact_pii(text: str, is_personal_notice: bool = False) -> tuple[str, list[str]]:
+    """Deterministically redact personal identifiers before any external LLM call.
 
-    if EMAIL_RE.search(redacted):
-        redacted = EMAIL_RE.sub("[REDACTED_EMAIL]", redacted)
-        flags.append("pii_email_redacted")
+    Public organizer contact details published for event queries are preserved
+    in non-personal announcements, while student IDs and personal contacts are redacted.
+    """
+    flags: set[str] = set()
+    lines = text.splitlines()
+    out_lines: list[str] = []
+    public_contact_window = 0
 
-    if PHONE_RE.search(redacted):
-        redacted = PHONE_RE.sub("[REDACTED_PHONE]", redacted)
-        flags.append("pii_phone_redacted")
+    for line in lines:
+        if not is_personal_notice and PUBLIC_ORGANIZER_CUE_RE.search(line):
+            public_contact_window = 8
+        elif public_contact_window > 0 and not line.strip():
+            # Keep window open across blank lines between organizer names/numbers
+            pass
+        elif public_contact_window > 0:
+            public_contact_window -= 1
 
-    if ROLL_RE.search(redacted):
-        redacted = ROLL_RE.sub("[REDACTED_ID]", redacted)
-        flags.append("pii_student_id_redacted")
+        processed = line
 
-    return redacted, flags
+        if ROLL_RE.search(processed):
+            processed = ROLL_RE.sub("[REDACTED_ID]", processed)
+            flags.add("pii_student_id_redacted")
+
+        in_public_contact = not is_personal_notice and public_contact_window > 0
+        if EMAIL_RE.search(processed):
+            if in_public_contact:
+                flags.add("public_organizer_contact_preserved")
+            else:
+                processed = EMAIL_RE.sub("[REDACTED_EMAIL]", processed)
+                flags.add("pii_email_redacted")
+
+        if PHONE_RE.search(processed):
+            if in_public_contact:
+                flags.add("public_organizer_contact_preserved")
+            else:
+                processed = PHONE_RE.sub("[REDACTED_PHONE]", processed)
+                flags.add("pii_phone_redacted")
+
+        out_lines.append(processed)
+
+    return "\n".join(out_lines), sorted(flags)
 
 
 def is_valid_http_url(url: str | None) -> bool:
@@ -80,7 +112,8 @@ def validate_and_apply_privacy(
     if is_personal_notice:
         flags.append("personal_notice_detected")
 
-    # Non-negotiable rule: personal notices or non-shared pilot items stay private_only / PERSONAL.
+    # Non-negotiable rule: personal notices stay private_only / PERSONAL.
+    # Official announcements require human moderation before shared publication.
     if is_personal_notice or not allow_shared_moderation:
         return PrivacyValidationResult(
             item=cleaned_item,
