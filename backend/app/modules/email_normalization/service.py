@@ -40,7 +40,8 @@ def canonicalize_url(raw_url: str) -> str:
 
 
 def normalize_email(raw_body: str | None, subject: str = "") -> NormalizedEmail:
-    text = raw_body or ""
+    clean_subject = subject.replace("\x00", "").strip()
+    text = (raw_body or "").replace("\x00", "")
     text = SCRIPT_STYLE_RE.sub(" ", text)
     text = BLOCK_TAG_RE.sub("\n", text)
     text = TAG_RE.sub(" ", text)
@@ -57,7 +58,7 @@ def normalize_email(raw_body: str | None, subject: str = "") -> NormalizedEmail:
             seen_urls.add(canon)
             extracted_urls.append(canon)
 
-    fp_basis = f"{subject.strip().lower()}\n{normalized_text.lower()}"
+    fp_basis = f"{clean_subject.lower()}\n{normalized_text.lower()}"
     content_fingerprint = hashlib.sha256(fp_basis.encode("utf-8")).hexdigest()
 
     return NormalizedEmail(

@@ -30,7 +30,8 @@ EXTRACTION_SYSTEM_PROMPT = (
     "Extract one or more announcements from the redacted email text. "
     "Return ONLY valid JSON matching: "
     '{"announcements":[{"title":"string","description":"string|null","organizer":"string|null",'
-    '"category":"hackathon|internship|open_source|event|workshop|academic|administrative|achievement|other",'
+    '"category":"student_achievements|hackathons_competitions|internships_placements|career_opportunities|'
+    'workshops_events|academic|notices_administration|miscellaneous","subcategory":"string|null",'
     '"registration_url":"string|null","start_at":"ISO8601|null","end_at":"ISO8601|null",'
     '"deadline_at":"ISO8601|null","timing_raw_text":"string|null","location":"string|null",'
     '"mode":"online|offline|hybrid|null","eligibility_text":"string|null",'
@@ -60,25 +61,82 @@ class LLMAdapterProtocol(Protocol):
     ) -> ExtractionAdapterResult: ...
 
 
-def classify_category_rule(text: str) -> AnnouncementCategory:
+def classify_category_rule(text: str) -> tuple[AnnouncementCategory, str | None, list[str]]:
     lower = text.lower()
-    if any(k in lower for k in ["hackathon", "hack ", "24-hour", "ideathon"]):
-        return "hackathon"
-    if any(k in lower for k in ["internship", "placement", "tpo", "stipend", "summer drive"]):
-        return "internship"
-    if any(k in lower for k in ["open source", "open-source", "gsoc", "outreachy", "hacktoberfest"]):
-        return "open_source"
-    if any(k in lower for k in ["workshop", "bootcamp", "hands-on"]):
-        return "workshop"
-    if any(k in lower for k in ["seminar", "talk", "webinar", "symposium", "meetup"]):
-        return "event"
-    if any(k in lower for k in ["exam", "timetable", "semester", "syllabus", "course", "library"]):
-        return "academic"
-    if any(k in lower for k in ["fee", "hostel", "id card", "administrative", "circular"]):
-        return "administrative"
-    if any(k in lower for k in ["congratulations", "winner", "achievement", "awarded", "ranked"]):
-        return "achievement"
-    return "other"
+    tags: list[str] = []
+
+    # 1. Student Achievements MUST be checked before hackathons/internships
+    if any(
+        k in lower
+        for k in [
+            "student achievement",
+            "proudly congratulates",
+            "congratulations",
+            "secure 1st place",
+            "secured a paid",
+            "qualifies for",
+            "awarded",
+        ]
+    ):
+        sub = "internship_offer" if "intern" in lower else "competition_win"
+        return "student_achievements", sub, ["achievement"]
+
+    # 2. Workshops & Events (expert talks, alumni interactions, post-event recaps, campus sports)
+    if any(
+        k in lower
+        for k in [
+            "post event",
+            "expert lecture",
+            "expert talk",
+            "alumni interaction",
+            "workshop",
+            "bootcamp",
+            "hands-on",
+            "seminar",
+            "webinar",
+            "cricket",
+            "apl 5.0",
+            "apl 5.o",
+        ]
+    ):
+        if "post event" in lower:
+            sub = "post_event_recap"
+        elif "alumni" in lower:
+            sub = "alumni_interaction"
+        elif "expert" in lower:
+            sub = "expert_talk"
+        elif "cricket" in lower or "apl" in lower:
+            sub = "campus_sports"
+        else:
+            sub = "workshop"
+        return "workshops_events", sub, [sub]
+
+    # 3. Hackathons & Competitions
+    if any(k in lower for k in ["hackathon", "ideathon", "24-hour", "36-hour", "coding competition", "case study"]):
+        return "hackathons_competitions", "hackathon", ["hackathon"]
+
+    # 4. Internships & Placements
+    if any(k in lower for k in ["internship", "placement", "off-campus hiring", "summer drive", "hiring"]):
+        sub = "internship_drive" if "internship" in lower else "placement_drive"
+        return "internships_placements", sub, [sub]
+
+    # 5. Career & Opportunities (Open Source, GSoC, Research, Fellowships, Scholarships)
+    career_kws = ["open source", "open-source", "gsoc", "outreachy", "fellowship", "scholarship", "mentorship"]
+    if any(k in lower for k in career_kws):
+        sub = "open_source" if any(k in lower for k in ["open source", "open-source", "gsoc"]) else "fellowship"
+        return "career_opportunities", sub, [sub]
+
+    # 6. Notices & Administration (lost & found, fee receipt, holiday circular)
+    if any(k in lower for k in ["lost & found", "found item", "fee receipt", "winter break", "holiday", "circular"]):
+        sub = "campus_lost_found" if "found" in lower else "circular"
+        return "notices_administration", sub, [sub]
+
+    # 7. Academic (seating plan, exam, timetable, assessment, library)
+    if any(k in lower for k in ["seating plan", "exam", "timetable", "assessment", "syllabus", "library", "codeeval"]):
+        sub = "seating_plan" if "seating plan" in lower else "academic"
+        return "academic", sub, [sub]
+
+    return "miscellaneous", None, tags
 
 
 def _detect_mode(text: str) -> str | None:
@@ -117,11 +175,12 @@ class DeterministicFallbackExtractor:
         institution_timezone: str,
     ) -> ExtractionAdapterResult:
         raw_sections = [s.strip() for s in SECTION_SPLIT_RE.split(redacted_text) if s.strip()]
-        if not raw_sections:
-            raw_sections = [redacted_text.strip() or subject]
-
-        sections = [s for s in raw_sections if len(s) > 30]
-        if not sections:
+        substantial = [s for s in raw_sections if len(s) > 30]
+        # Only split into multiple announcements if at least 2 sections contain their own URL
+        sections_with_urls = [s for s in substantial if URL_RE.search(s)]
+        if len(sections_with_urls) >= 2:
+            sections = sections_with_urls
+        else:
             sections = [redacted_text.strip() or subject]
 
         items: list[ExtractedAnnouncementItem] = []
@@ -132,7 +191,7 @@ class DeterministicFallbackExtractor:
                 title = f"{subject.strip()} ({idx + 1})"
 
             combined = f"{title}\n{section}"
-            category = classify_category_rule(combined)
+            category, subcategory, extra_tags = classify_category_rule(combined)
             section_urls = URL_RE.findall(section)
             reg_url = section_urls[0] if section_urls else (urls[0] if len(sections) == 1 and urls else None)
             deadline_at, timing_raw = _extract_deadline(section, institution_timezone)
@@ -147,13 +206,14 @@ class DeterministicFallbackExtractor:
                     description=section[:2000],
                     organizer=sender_name,
                     category=category,
+                    subcategory=subcategory,
                     registration_url=reg_url,
                     deadline_at=deadline_at,
                     timing_raw_text=timing_raw,
                     mode=mode,  # type: ignore[arg-type]
                     branches=branches,
                     semesters=semesters,
-                    tags=[category] if category != "other" else [],
+                    tags=extra_tags,
                     confidence=0.72,
                 )
             )

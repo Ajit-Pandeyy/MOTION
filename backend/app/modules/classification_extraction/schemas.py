@@ -4,15 +4,14 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 AnnouncementCategory = Literal[
-    "hackathon",
-    "internship",
-    "open_source",
-    "event",
-    "workshop",
+    "student_achievements",
+    "hackathons_competitions",
+    "internships_placements",
+    "career_opportunities",
+    "workshops_events",
     "academic",
-    "administrative",
-    "achievement",
-    "other",
+    "notices_administration",
+    "miscellaneous",
 ]
 
 EventMode = Literal["online", "offline", "hybrid"]
@@ -22,7 +21,8 @@ class ExtractedAnnouncementItem(BaseModel):
     title: str = Field(min_length=2, max_length=300)
     description: str | None = None
     organizer: str | None = None
-    category: AnnouncementCategory = "other"
+    category: AnnouncementCategory = "miscellaneous"
+    subcategory: str | None = None
     registration_url: str | None = None
     start_at: datetime | None = None
     end_at: datetime | None = None

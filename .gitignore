@@ -28,3 +28,8 @@ frontend/.vite/
 .vscode/
 .idea/
 *.log
+
+# Confidential Real Email Samples & Extracted Fixtures
+SDP/sample_emails/real_emails/
+SDP/sample_emails/normalized_real/
+*.msg

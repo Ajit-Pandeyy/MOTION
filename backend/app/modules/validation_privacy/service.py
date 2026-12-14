@@ -5,8 +5,11 @@ from urllib.parse import urlparse
 from app.modules.classification_extraction.schemas import ExtractedAnnouncementItem
 
 EMAIL_RE = re.compile(r"\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b")
-PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{3,5}\)?[\s-]?)?\d{3,5}[\s-]?\d{4,5}\b")
-ROLL_RE = re.compile(r"\b(?:roll\s*(?:no|number)?|reg(?:istration)?\s*id)[:\s#-]*[A-Z0-9-]{5,16}\b", re.IGNORECASE)
+PHONE_RE = re.compile(r"(?:\+91[\s-]?)?[6-9]\d{9}\b|\+\d{1,3}[\s-]?\d{3,5}[\s-]?\d{5,7}\b")
+ROLL_RE = re.compile(
+    r"\b(?:roll\s*(?:no|number)?|reg(?:istration)?\s*id)[:\s#-]*[A-Z0-9-]{5,16}\b|\b2\d{11,13}\b",
+    re.IGNORECASE,
+)
 
 PERSONAL_NOTICE_KEYWORDS = [
     "personal notice",

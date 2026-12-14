@@ -1,0 +1,265 @@
+[
+  {
+    "sample_id": "SYN-01",
+    "sender_email": "tpo@college.edu",
+    "sender_name": "Training & Placement Office",
+    "subject": "Summer Internship Drive 2027 — Acme Cloud Corp (B.Tech CSE/ECE)",
+    "received_at": "2026-12-10T09:00:00+05:30",
+    "raw_body": "Dear Students,\nAcme Cloud Corp is hiring Software Engineering Interns for Summer 2027.\nEligibility: B.Tech CSE and ECE, 6th semester, CGPA >= 7.5.\nDeadline: 2026-12-24.\nRegister at https://placements.college.edu/drives/acme-2027",
+    "expected": {
+      "relevant": true,
+      "primary_category": "internships_placements",
+      "subcategory": "internship_drive",
+      "announcement_count": 1,
+      "duplicate_of": null,
+      "visibility": "PERSONAL",
+      "is_personal_notice": false,
+      "has_deadline": true,
+      "has_url": true
+    }
+  },
+  {
+    "sample_id": "SYN-02",
+    "sender_email": "placements@college.edu",
+    "sender_name": "Placement Cell",
+    "subject": "Off-Campus Hiring Notice: FinTech Graduate Analyst Role",
+    "received_at": "2026-12-10T11:30:00+05:30",
+    "raw_body": "Final-year B.Tech students interested in the FinTech Graduate Analyst opening should check the college placement portal for company details. No direct registration link or closing date has been shared yet.",
+    "expected": {
+      "relevant": true,
+      "primary_category": "internships_placements",
+      "subcategory": "placement_drive",
+      "announcement_count": 1,
+      "duplicate_of": null,
+      "visibility": "PERSONAL",
+      "is_personal_notice": false,
+      "has_deadline": false,
+      "has_url": false
+    }
+  },
+  {
+    "sample_id": "SYN-03",
+    "sender_email": "opensource@college.edu",
+    "sender_name": "Open Source Cell",
+    "subject": "Google Summer of Code (GSoC) 2027 — Mentorship & Proposal Clinic",
+    "received_at": "2026-12-11T10:00:00+05:30",
+    "raw_body": "Interested in open-source contributions and GSoC 2027? Join our mentorship program and proposal review clinic. Open to all B.Tech years. Apply by 2026-12-30 at https://oss.college.edu/gsoc-2027",
+    "expected": {
+      "relevant": true,
+      "primary_category": "career_opportunities",
+      "subcategory": "open_source",
+      "announcement_count": 1,
+      "duplicate_of": null,
+      "visibility": "PERSONAL",
+      "is_personal_notice": false,
+      "has_deadline": true,
+      "has_url": true
+    }
+  },
+  {
+    "sample_id": "SYN-04",
+    "sender_email": "research@college.edu",
+    "sender_name": "Research & Innovation Office",
+    "subject": "Summer Research Fellowship 2027 at IIIT Partner Lab",
+    "received_at": "2026-12-11T12:15:00+05:30",
+    "raw_body": "Applications are invited for a 8-week Summer Research Fellowship in Systems & AI. Eligible: senior undergraduate students with strong coding background. Deadline: 2027-01-10. Apply at https://research.college.edu/fellowship",
+    "expected": {
+      "relevant": true,
+      "primary_category": "career_opportunities",
+      "subcategory": "research_fellowship",
+      "announcement_count": 1,
+      "duplicate_of": null,
+      "visibility": "PERSONAL",
+      "is_personal_notice": false,
+      "has_deadline": true,
+      "has_url": true
+    }
+  },
+  {
+    "sample_id": "SYN-05",
+    "sender_email": "transport@college.edu",
+    "sender_name": "Campus Transport Desk",
+    "subject": "Special Weekend Shuttle Route Timing Update",
+    "received_at": "2026-12-11T14:00:00+05:30",
+    "raw_body": "Students staying on campus this weekend can use the special shuttle running between Main Gate and Metro Station every 45 minutes from 8:00 AM to 7:00 PM.",
+    "expected": {
+      "relevant": true,
+      "primary_category": "miscellaneous",
+      "subcategory": "campus_transport",
+      "announcement_count": 1,
+      "duplicate_of": null,
+      "visibility": "PERSONAL",
+      "is_personal_notice": false,
+      "has_deadline": false,
+      "has_url": false
+    }
+  },
+  {
+    "sample_id": "SYN-06",
+    "sender_email": "digest@college.edu",
+    "sender_name": "Student Affairs Digest",
+    "subject": "Two Updates: Cloud Bootcamp & Backend Internship Opening",
+    "received_at": "2026-12-11T16:00:00+05:30",
+    "raw_body": "1. Hands-On Kubernetes Workshop\nJoin the IEEE chapter for an offline workshop on 2026-12-21 in Seminar Hall B. Register at https://ieee.college.edu/k8s\n---\n2. Backend Engineering Internship at DataFlow\nOpen to B.Tech CSE/IT 3rd year students. Apply by 2026-12-26 at https://tpo.college.edu/dataflow",
+    "expected": {
+      "relevant": true,
+      "primary_category": "workshops_events",
+      "secondary_category": "internships_placements",
+      "announcement_count": 2,
+      "duplicate_of": null,
+      "visibility": "PERSONAL",
+      "is_personal_notice": false
+    }
+  },
+  {
+    "sample_id": "SYN-07",
+    "sender_email": "cr.cse@college.edu",
+    "sender_name": "Class Representative",
+    "subject": "Summer Internship Drive 2027 — Acme Cloud Corp (B.Tech CSE/ECE)",
+    "received_at": "2026-12-11T17:00:00+05:30",
+    "raw_body": "Dear Students,\nAcme Cloud Corp is hiring Software Engineering Interns for Summer 2027.\nEligibility: B.Tech CSE and ECE, 6th semester, CGPA >= 7.5.\nDeadline: 2026-12-24.\nRegister at https://placements.college.edu/drives/acme-2027",
+    "expected": {
+      "relevant": true,
+      "primary_category": "internships_placements",
+      "announcement_count": 1,
+      "duplicate_of": "SYN-01",
+      "visibility": "PERSONAL",
+      "is_personal_notice": false
+    }
+  },
+  {
+    "sample_id": "SYN-08",
+    "sender_email": "senior.mentor@college.edu",
+    "sender_name": "Senior Mentor",
+    "subject": "Fwd: Google Summer of Code (GSoC) 2027 — Mentorship & Proposal Clinic",
+    "received_at": "2026-12-11T18:00:00+05:30",
+    "raw_body": "---------- Forwarded message ---------\nFrom: Open Source Cell <opensource@college.edu>\n\nInterested in open-source contributions and GSoC 2027? Join our mentorship program and proposal review clinic. Open to all B.Tech years. Apply by 2026-12-30 at https://oss.college.edu/gsoc-2027",
+    "expected": {
+      "relevant": true,
+      "primary_category": "career_opportunities",
+      "announcement_count": 1,
+      "duplicate_of": "SYN-03",
+      "visibility": "PERSONAL",
+      "is_personal_notice": false
+    }
+  },
+  {
+    "sample_id": "SYN-09",
+    "sender_email": "library@college.edu",
+    "sender_name": "Central Library",
+    "subject": "Personal Notice: Library Book Overdue Reminder",
+    "received_at": "2026-12-12T09:00:00+05:30",
+    "raw_body": "Dear Student, Your borrowed textbook 'Database System Concepts' is overdue. Please return it by 2026-12-18 to avoid late fees.",
+    "expected": {
+      "relevant": true,
+      "primary_category": "academic",
+      "announcement_count": 1,
+      "duplicate_of": null,
+      "visibility": "PERSONAL",
+      "is_personal_notice": true
+    }
+  },
+  {
+    "sample_id": "SYN-10",
+    "sender_email": "accounts@college.edu",
+    "sender_name": "Accounts Office",
+    "subject": "Fee Receipt & Attendance Warning for Roll No: BT22CSE042",
+    "received_at": "2026-12-12T10:30:00+05:30",
+    "raw_body": "Dear Student, Your semester fee receipt is ready. Also note your attendance warning notice. Contact accounts.desk@gmail.com or +91 9876543210 for queries.",
+    "expected": {
+      "relevant": true,
+      "primary_category": "notices_administration",
+      "announcement_count": 1,
+      "duplicate_of": null,
+      "visibility": "PERSONAL",
+      "is_personal_notice": true,
+      "pii_redacted": true
+    }
+  },
+  {
+    "sample_id": "SYN-11",
+    "sender_email": "noreply@auth-service.com",
+    "sender_name": "Auth Service",
+    "subject": "Your OTP verification code is 884210",
+    "received_at": "2026-12-12T11:00:00+05:30",
+    "raw_body": "Use verification code 884210 to sign in. Do not share this OTP.",
+    "expected": {
+      "relevant": false,
+      "primary_category": null,
+      "announcement_count": 0
+    }
+  },
+  {
+    "sample_id": "SYN-12",
+    "sender_email": "promo@saas-newsletter.io",
+    "sender_name": "Weekly SaaS",
+    "subject": "Unsubscribe or upgrade your newsletter digest today",
+    "received_at": "2026-12-12T12:00:00+05:30",
+    "raw_body": "Check out our latest cloud deals. Click unsubscribe anytime.",
+    "expected": {
+      "relevant": false,
+      "primary_category": null,
+      "announcement_count": 0
+    }
+  },
+  {
+    "sample_id": "SYN-13",
+    "sender_email": "clubs@college.edu",
+    "sender_name": "Innovation Club",
+    "subject": "Ideathon 2026 — Deadline 2026-12-20",
+    "received_at": "2026-12-12T13:00:00+05:30",
+    "raw_body": "Note: Submission deadline has been extended to 2026-12-25. Register on www.ideathon-broken-link (no scheme).",
+    "expected": {
+      "relevant": true,
+      "primary_category": "hackathons_competitions",
+      "announcement_count": 1,
+      "duplicate_of": null,
+      "has_url": false
+    }
+  },
+  {
+    "sample_id": "SYN-14",
+    "sender_email": "academics@college.edu",
+    "sender_name": "Academic Cell",
+    "subject": "End-Semester Examination Timetable — B.Tech 4th Semester",
+    "received_at": "2026-12-12T14:30:00+05:30",
+    "raw_body": "<html><head><style>.h{color:red}</style></head><body><div class='h'><p>End-Semester&nbsp;Exam&nbsp;Schedule</p><table><tr><td>CS401</td><td>2026-12-28</td></tr></table><p>Applicable to B.Tech 4th semester CSE.</p></div></body></html>",
+    "expected": {
+      "relevant": true,
+      "primary_category": "academic",
+      "subcategory": "exam_schedule",
+      "announcement_count": 1,
+      "duplicate_of": null
+    }
+  },
+  {
+    "sample_id": "SYN-15",
+    "sender_email": "registrar@college.edu",
+    "sender_name": "Office of Registrar",
+    "subject": "Circular: Winter Break Holiday Notice 2026",
+    "received_at": "2026-12-12T16:00:00+05:30",
+    "raw_body": "All academic and administrative offices will remain closed from 2026-12-26 to 2027-01-01 on account of Winter Break.",
+    "expected": {
+      "relevant": true,
+      "primary_category": "notices_administration",
+      "subcategory": "holiday_circular",
+      "announcement_count": 1,
+      "duplicate_of": null
+    }
+  },
+  {
+    "sample_id": "SYN-16",
+    "sender_email": "achievements@college.edu",
+    "sender_name": "Department of CSE",
+    "subject": "Student Achievement || Team BinaryBots Qualifies for ICPC Regionals",
+    "received_at": "2026-12-12T17:30:00+05:30",
+    "raw_body": "Congratulations to Team BinaryBots (B.Tech CSE 3rd Year) for securing 4th rank and qualifying for the ICPC Asia West Regionals!",
+    "expected": {
+      "relevant": true,
+      "primary_category": "student_achievements",
+      "subcategory": "competition_win",
+      "announcement_count": 1,
+      "duplicate_of": null
+    }
+  }
+]

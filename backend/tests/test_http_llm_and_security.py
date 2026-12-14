@@ -37,7 +37,7 @@ def test_http_llm_adapter_openai_request_and_parsing() -> None:
                                     "announcements": [
                                         {
                                             "title": "AI Hackathon 2026",
-                                            "category": "hackathon",
+                                            "category": "hackathons_competitions",
                                             "mode": "offline",
                                             "branches": ["CSE"],
                                             "confidence": 0.92,
@@ -91,7 +91,7 @@ def test_http_llm_adapter_gemini_parsing() -> None:
                                             "announcements": [
                                                 {
                                                     "title": "Summer Research Internship",
-                                                    "category": "internship",
+                                                    "category": "internships_placements",
                                                     "confidence": 0.88,
                                                 }
                                             ]
@@ -114,7 +114,7 @@ def test_http_llm_adapter_gemini_parsing() -> None:
     )
     res = adapter.extract("Internship", "Apply for summer internship.", "TPO", [], "Asia/Kolkata")
     assert res.provider == "gemini"
-    assert res.output.announcements[0].category == "internship"
+    assert res.output.announcements[0].category == "internships_placements"
 
 
 def test_http_llm_adapter_falls_back_on_malformed_json_and_timeouts() -> None:
@@ -129,7 +129,7 @@ def test_http_llm_adapter_falls_back_on_malformed_json_and_timeouts() -> None:
     )
     res1 = malformed.extract("Winter Hack", "24-hour hackathon offline.", "ACM", [], "Asia/Kolkata")
     assert res1.provider == "deterministic"
-    assert res1.output.announcements[0].category == "hackathon"
+    assert res1.output.announcements[0].category == "hackathons_competitions"
 
     # 2. Timeout with retries -> deterministic fallback
     attempts = {"count": 0}

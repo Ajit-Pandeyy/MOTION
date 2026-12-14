@@ -222,3 +222,47 @@ def test_job_queue_idempotency_claim_and_exponential_backoff(phase3_db) -> None:
     complete_job(db, reclaimed)
     db.refresh(reclaimed)
     assert reclaimed.status == "completed"
+
+
+def test_regression_msg_null_bytes_roll_numbers_and_iso_dates() -> None:
+    # 1. Null bytes from Outlook .msg subjects/bodies are stripped
+    norm = normalize_email("Body\x00 text", subject="APL 5.O\x00")
+    assert "\x00" not in norm.normalized_text
+
+    # 2. 13-digit university roll numbers are redacted; ISO dates are NOT misredacted as phone numbers
+    text = "Ms. X (2300321540120) achieved 1st place. Exam date: 2026-12-28."
+    redacted, flags = redact_pii(text)
+    assert "2300321540120" not in redacted
+    assert "2026-12-28" in redacted
+    assert "pii_student_id_redacted" in flags
+    assert "pii_phone_redacted" not in flags
+
+
+def test_regression_student_achievement_and_numbered_objectives() -> None:
+    extractor = DeterministicFallbackExtractor()
+
+    # Achievement mentioning "Paid internship Offer" must be student_achievements, not internships_placements
+    ach_res = extractor.extract(
+        subject="Department of CSE-DS || Student Achievement || Paid internship Offer || Ms. X",
+        redacted_text="The Department is delighted to share that Ms. X secured a paid intern offer.",
+        sender_name="Achievements",
+        urls=[],
+        institution_timezone="Asia/Kolkata",
+    )
+    assert ach_res.output.announcements[0].category == "student_achievements"
+
+    # Single event with numbered objectives (without per-item URLs) must remain 1 announcement
+    event_res = extractor.extract(
+        subject="Post Event || ECE Department || Expert Lecture",
+        redacted_text=(
+            "The ECE Department organized an Expert Lecture.\n"
+            "Objectives of the event:\n"
+            "1. Inspire and Motivate students to build startups.\n"
+            "2. Share practical lessons from industry founders."
+        ),
+        sender_name="Postevents",
+        urls=[],
+        institution_timezone="Asia/Kolkata",
+    )
+    assert len(event_res.output.announcements) == 1
+    assert event_res.output.announcements[0].category == "workshops_events"
