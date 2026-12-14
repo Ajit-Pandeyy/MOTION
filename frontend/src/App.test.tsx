@@ -55,6 +55,7 @@ interface MockOptions {
   items?: typeof SAMPLE_API_ITEMS;
   shouldFail?: boolean;
   authenticated?: boolean;
+  role?: "student" | "moderator" | "admin";
   accountStatus?: "pending_approval" | "approved" | "rejected" | "suspended";
   bookmarkFail?: boolean;
   recFail?: boolean;
@@ -66,6 +67,7 @@ function mockApiFetch(opts: MockOptions = {}) {
     items = SAMPLE_API_ITEMS,
     shouldFail = false,
     authenticated = false,
+    role = "student",
     accountStatus = "approved",
     bookmarkFail = false,
     recFail = false,
@@ -128,7 +130,7 @@ function mockApiFetch(opts: MockOptions = {}) {
           id: "u1",
           email: "ajit@abes.ac.in",
           display_name: profile.full_name,
-          role: "student",
+          role,
           account_status: status,
           institution_id: "i1",
           csrf_token: "tok",
@@ -155,7 +157,7 @@ function mockApiFetch(opts: MockOptions = {}) {
           id: "u1",
           email: "ajit@abes.ac.in",
           display_name: profile.full_name,
-          role: "student",
+          role,
           account_status: status,
           institution_id: "i1",
           csrf_token: "tok",
@@ -249,6 +251,84 @@ function mockApiFetch(opts: MockOptions = {}) {
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
     }
+    if (url.includes("/api/v1/admin/overview")) {
+      return new Response(
+        JSON.stringify({
+          role,
+          total_students: role === "admin" ? 12 : null,
+          pending_approvals: role === "admin" ? 1 : null,
+          approved_students: role === "admin" ? 10 : null,
+          suspended_students: role === "admin" ? 1 : null,
+          unverified_cohort_students: role === "admin" ? 3 : null,
+          pending_candidates: 1,
+          published_announcements: 2,
+          recent_actions: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    if (url.includes("/api/v1/admin/students")) {
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: "stu-1",
+              email: "pending@abes.ac.in",
+              display_name: "Pending Applicant",
+              role: "student",
+              account_status: "pending_approval",
+              cohort_verified: false,
+              branch: null,
+              academic_year: null,
+              semester: null,
+              graduation_year: null,
+              created_at: "2026-12-14T10:00:00Z",
+              approved_at: null,
+              last_login_at: null,
+            },
+          ],
+          pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1, has_next: false, has_prev: false },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    if (url.includes("/api/v1/admin/candidates")) {
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: "cand-1",
+              title: "Synthetic Admin Candidate",
+              description: "Test candidate",
+              organizer: "Tech Club",
+              category: "hackathons_competitions",
+              subcategory: "hackathon",
+              registration_url: null,
+              start_at: null,
+              end_at: null,
+              deadline_at: null,
+              timing_raw_text: null,
+              location: null,
+              mode: null,
+              eligibility_text: null,
+              branches: [],
+              years: [],
+              semesters: [],
+              tags: [],
+              confidence: 0.9,
+              privacy_flags: [],
+              review_status: "pending",
+              created_at: "2026-12-14T10:00:00Z",
+            },
+          ],
+          pagination: { page: 1, page_size: 25, total_items: 1, total_pages: 1, has_next: false, has_prev: false },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
     if (url.includes("/api/v1/recommendations/next-moves")) {
       if (recFail) {
         return new Response(JSON.stringify({ error: { message: "Recommendation service error" } }), {
@@ -516,5 +596,25 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
       expect(screen.getByText(/Unable to load announcements/i)).toBeInTheDocument();
     });
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
+  });
+
+  it("hides Admin Console from students and enforces role routes for moderator vs admin", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true, role: "student" });
+    const { unmount } = renderWithProviders("/admin");
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /your next moves/i })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("link", { name: /admin console/i })).not.toBeInTheDocument();
+    unmount();
+
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true, role: "admin" });
+    renderWithProviders("/admin");
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /administrative overview/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/pending approvals/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /approval queue/i })).toBeInTheDocument();
   });
 });

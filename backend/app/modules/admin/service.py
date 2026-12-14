@@ -4,11 +4,12 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import AuthorizationError, MotionError, NotFoundError
 from app.modules.admin.schemas import (
+    AdminOverviewResponse,
     AdminStudentDetail,
     AdminStudentListResponse,
     AdminStudentSummary,
@@ -18,12 +19,105 @@ from app.modules.admin.schemas import (
     PaginationMeta,
     PasswordRecoveryInitResponse,
 )
+from app.modules.announcements_moderation.models import Announcement
 from app.modules.background_jobs.models import AuditLog
+from app.modules.classification_extraction.models import AnnouncementCandidate
 from app.modules.users_institutions.models import PasswordResetToken, User, UserProfile
 
 
 class AdminStudentService:
     """Administrator-controlled student lifecycle, cohort verification, recovery, and audit service."""
+
+    def get_overview(self, db: Session, actor: User) -> AdminOverviewResponse:
+        pending_candidates = int(
+            db.scalar(
+                select(func.count(AnnouncementCandidate.id)).where(
+                    AnnouncementCandidate.institution_id == actor.institution_id,
+                    AnnouncementCandidate.review_status == "pending",
+                )
+            )
+            or 0
+        )
+        published_announcements = int(
+            db.scalar(
+                select(func.count(Announcement.id)).where(
+                    Announcement.institution_id == actor.institution_id,
+                    Announcement.publication_status == "published",
+                )
+            )
+            or 0
+        )
+
+        if actor.role == "moderator":
+            recent_stmt = (
+                select(AuditLog)
+                .where(
+                    AuditLog.institution_id == actor.institution_id,
+                    AuditLog.resource_type.in_(["announcement", "announcement_candidate"]),
+                )
+                .order_by(AuditLog.created_at.desc())
+                .limit(10)
+            )
+            recent_rows = list(db.scalars(recent_stmt).all())
+            return AdminOverviewResponse(
+                role=actor.role,
+                pending_candidates=pending_candidates,
+                published_announcements=published_announcements,
+                recent_actions=[
+                    AuditLogEntryResponse(
+                        id=str(r.id),
+                        actor_user_id=str(r.actor_user_id) if r.actor_user_id else None,
+                        action=r.action,
+                        resource_type=r.resource_type,
+                        resource_id=r.resource_id,
+                        metadata_json=dict(r.metadata_json or {}),
+                        created_at=r.created_at,
+                    )
+                    for r in recent_rows
+                ],
+            )
+
+        students = list(
+            db.scalars(
+                select(User).where(User.institution_id == actor.institution_id, User.role == "student")
+            ).all()
+        )
+        student_ids = [s.id for s in students]
+        unverified = 0
+        if student_ids:
+            profiles = list(db.scalars(select(UserProfile).where(UserProfile.user_id.in_(student_ids))).all())
+            unverified = sum(1 for p in profiles if not p.cohort_verified)
+
+        recent_rows = list(
+            db.scalars(
+                select(AuditLog)
+                .where(AuditLog.institution_id == actor.institution_id)
+                .order_by(AuditLog.created_at.desc())
+                .limit(10)
+            ).all()
+        )
+        return AdminOverviewResponse(
+            role=actor.role,
+            total_students=len(students),
+            pending_approvals=sum(1 for s in students if s.account_status == "pending_approval"),
+            approved_students=sum(1 for s in students if s.account_status == "approved"),
+            suspended_students=sum(1 for s in students if s.account_status == "suspended"),
+            unverified_cohort_students=unverified,
+            pending_candidates=pending_candidates,
+            published_announcements=published_announcements,
+            recent_actions=[
+                AuditLogEntryResponse(
+                    id=str(r.id),
+                    actor_user_id=str(r.actor_user_id) if r.actor_user_id else None,
+                    action=r.action,
+                    resource_type=r.resource_type,
+                    resource_id=r.resource_id,
+                    metadata_json=dict(r.metadata_json or {}),
+                    created_at=r.created_at,
+                )
+                for r in recent_rows
+            ],
+        )
 
     def _get_student_and_profile(
         self,
@@ -235,15 +329,18 @@ class AdminStudentService:
     def reactivate_student(
         self, db: Session, admin: User, student_id: uuid.UUID, reason: str | None
     ) -> AdminStudentDetail:
+        target, _ = self._get_student_and_profile(db, admin, student_id)
+        # Preserve prior approval state: a pending account suspended before approval must return to pending_approval
+        target_status = "approved" if target.approved_at is not None else "pending_approval"
         return self._transition_status(
             db,
             admin,
             student_id,
             allowed_from=("suspended",),
-            new_status="approved",
+            new_status=target_status,
             action="student_reactivated",
             reason=reason,
-            set_approved=True,
+            set_approved=(target_status == "approved"),
         )
 
     def verify_cohort(

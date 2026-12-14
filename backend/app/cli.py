@@ -103,6 +103,43 @@ def provision_admin(
     return admin
 
 
+def promote_admin(db: Session, settings: Settings, *, email: str) -> User:
+    """Explicitly promote an existing approved account to admin without deleting profile/bookmarks."""
+    normalized_email = parse_and_validate_institutional_email(email, settings.allowed_email_domain)
+    user = db.scalar(select(User).where(User.email == normalized_email))
+    if user is None:
+        raise MotionError(f"Account '{normalized_email}' not found.", code="user_not_found", status_code=404)
+    if not user.is_active or user.account_status != "approved":
+        raise MotionError(
+            f"Account '{normalized_email}' must be active and approved before promotion.",
+            code="invalid_promotion_state",
+            status_code=409,
+        )
+    if user.role == "admin":
+        raise MotionError(
+            f"Account '{normalized_email}' is already an administrator.",
+            code="already_admin",
+            status_code=409,
+        )
+
+    prev_role = user.role
+    user.role = "admin"
+    user.session_version += 1
+    db.add(
+        AuditLog(
+            institution_id=user.institution_id,
+            actor_user_id=user.id,
+            action="admin_promoted",
+            resource_type="user",
+            resource_id=str(user.id),
+            metadata_json={"previous_role": prev_role, "new_role": "admin", "via": "cli"},
+        )
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="MOTION administrative CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -111,6 +148,9 @@ def main(argv: list[str] | None = None) -> int:
     create_cmd.add_argument("--email", help="Institutional email (@abes.ac.in)")
     create_cmd.add_argument("--name", help="Administrator full name")
     create_cmd.add_argument("--institution", default=None, help="Institution slug (default: abes)")
+
+    promote_cmd = sub.add_parser("promote-admin", help="Explicitly promote an approved account to administrator")
+    promote_cmd.add_argument("--email", help="Institutional email (@abes.ac.in)")
 
     args = parser.parse_args(argv)
     settings = get_settings()
@@ -143,6 +183,18 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Error: {exc.message}", file=sys.stderr)
                 return 1
         print(f"Created approved admin account: {admin.email} (id={admin.id}, institution={institution_slug})")
+        return 0
+
+    if args.command == "promote-admin":
+        email = args.email or input(f"Existing approved account email (@{settings.allowed_email_domain}): ").strip()
+        session_factory = get_session_factory()
+        with session_factory() as db:
+            try:
+                user = promote_admin(db, settings, email=email)
+            except MotionError as exc:
+                print(f"Error: {exc.message}", file=sys.stderr)
+                return 1
+        print(f"Promoted {user.email} to admin (id={user.id}); active sessions invalidated.")
         return 0
 
     return 1

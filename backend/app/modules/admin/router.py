@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.modules.admin.schemas import (
     AdminDecisionRequest,
+    AdminOverviewResponse,
     AdminStudentDetail,
     AdminStudentListResponse,
     AuditLogListResponse,
@@ -19,6 +20,14 @@ from app.modules.users_institutions.models import User
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 _service = AdminStudentService()
+
+
+@router.get("/overview", response_model=AdminOverviewResponse)
+def get_admin_overview(
+    actor: User = Depends(require_roles("moderator", "admin")),
+    db: Session = Depends(get_db),
+) -> AdminOverviewResponse:
+    return _service.get_overview(db, actor)
 
 
 @router.get("/students", response_model=AdminStudentListResponse)

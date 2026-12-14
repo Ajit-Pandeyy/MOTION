@@ -11,12 +11,14 @@ import {
   LayoutGrid,
   Megaphone,
   Settings,
+  ShieldCheck,
   Sparkles,
   Trophy,
   User,
   X,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import { MotionLogo } from "../brand/MotionLogo";
 
 interface SidebarProps {
@@ -49,6 +51,9 @@ const PERSONAL_ITEMS = [
 ];
 
 export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: SidebarProps) {
+  const { user } = useAuth();
+  const canAccessAdmin = user?.role === "admin" || user?.role === "moderator";
+
   const navContent = (isCompact: boolean) => (
     <div className="flex h-full flex-col justify-between py-4">
       <div className="space-y-5 px-3">
@@ -180,6 +185,27 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
                 </NavLink>
               </li>
             ))}
+            {canAccessAdmin ? (
+              <li>
+                <NavLink
+                  to="/admin"
+                  onClick={onCloseMobile}
+                  title={isCompact ? "Admin Console" : undefined}
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 ${
+                      isCompact ? "justify-center px-2" : "px-2.5"
+                    } rounded-[var(--radius-md)] py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                      isActive
+                        ? "bg-[var(--color-bg-active)] text-[var(--color-text-primary)]"
+                        : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
+                    }`
+                  }
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {!isCompact ? <span className="truncate">Admin Console</span> : null}
+                </NavLink>
+              </li>
+            ) : null}
           </ul>
         </div>
         </nav>

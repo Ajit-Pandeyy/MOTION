@@ -39,3 +39,4 @@ SDP/sample_emails/real_emails/
 SDP/sample_emails/normalized_real/
 eval_viewer.html
 *.msg
+*.tsbuildinfo

@@ -1,6 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AdminShell } from "./components/layout/AdminShell";
 import { DashboardShell } from "./components/layout/DashboardShell";
-import { AuthProvider, ProtectedStudentRoute } from "./context/AuthContext";
+import { AuthProvider, ProtectedAdminRoute, ProtectedStudentRoute } from "./context/AuthContext";
+import { AdminAnnouncementsPage } from "./pages/admin/AdminAnnouncementsPage";
+import { AdminApprovalsPage } from "./pages/admin/AdminApprovalsPage";
+import { AdminAuditLogsPage } from "./pages/admin/AdminAuditLogsPage";
+import { AdminModerationPage } from "./pages/admin/AdminModerationPage";
+import { AdminOverviewPage } from "./pages/admin/AdminOverviewPage";
+import { AdminStudentsPage } from "./pages/admin/AdminStudentsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { InterestsPage } from "./pages/InterestsPage";
 import { LandingPage } from "./pages/LandingPage";
@@ -125,6 +132,67 @@ export function AppRoutes() {
                 {() => <SettingsPage />}
               </DashboardShell>
             </ProtectedStudentRoute>
+          }
+        />
+
+        <Route
+          path="/admin"
+          element={
+            <ProtectedAdminRoute allowedRoles={["admin", "moderator"]}>
+              <AdminShell title="Overview">
+                <AdminOverviewPage />
+              </AdminShell>
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/admin/approvals"
+          element={
+            <ProtectedAdminRoute allowedRoles={["admin"]}>
+              <AdminShell title="Approval Queue">
+                <AdminApprovalsPage />
+              </AdminShell>
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/admin/students"
+          element={
+            <ProtectedAdminRoute allowedRoles={["admin"]}>
+              <AdminShell title="Students">
+                <AdminStudentsPage />
+              </AdminShell>
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/admin/moderation"
+          element={
+            <ProtectedAdminRoute allowedRoles={["admin", "moderator"]}>
+              <AdminShell title="Moderation Queue">
+                <AdminModerationPage />
+              </AdminShell>
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/admin/announcements"
+          element={
+            <ProtectedAdminRoute allowedRoles={["admin", "moderator"]}>
+              <AdminShell title="Published Announcements">
+                <AdminAnnouncementsPage />
+              </AdminShell>
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/admin/audit-logs"
+          element={
+            <ProtectedAdminRoute allowedRoles={["admin"]}>
+              <AdminShell title="Audit Logs">
+                <AdminAuditLogsPage />
+              </AdminShell>
+            </ProtectedAdminRoute>
           }
         />
 

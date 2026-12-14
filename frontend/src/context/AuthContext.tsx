@@ -98,3 +98,35 @@ export function ProtectedStudentRoute({ children }: { children: ReactNode }) {
 
   return <>{children}</>;
 }
+
+export function ProtectedAdminRoute({
+  children,
+  allowedRoles = ["admin", "moderator"],
+}: {
+  children: ReactNode;
+  allowedRoles?: string[];
+}) {
+  const { user, userLoading } = useAuth();
+
+  if (userLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg-canvas)] text-sm text-[var(--color-text-secondary)]">
+        Checking administrative session...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user.account_status === "pending_approval") {
+    return <Navigate to="/pending-approval" replace />;
+  }
+
+  if (user.account_status !== "approved" || !allowedRoles.includes(user.role)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <>{children}</>;
+}

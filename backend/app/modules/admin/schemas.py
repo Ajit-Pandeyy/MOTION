@@ -76,3 +76,15 @@ class AuditLogEntryResponse(BaseModel):
 class AuditLogListResponse(BaseModel):
     items: list[AuditLogEntryResponse]
     pagination: PaginationMeta
+
+
+class AdminOverviewResponse(BaseModel):
+    role: str
+    total_students: int | None = None
+    pending_approvals: int | None = None
+    approved_students: int | None = None
+    suspended_students: int | None = None
+    unverified_cohort_students: int | None = None
+    pending_candidates: int
+    published_announcements: int
+    recent_actions: list[AuditLogEntryResponse]
