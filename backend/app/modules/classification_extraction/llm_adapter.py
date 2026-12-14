@@ -20,8 +20,18 @@ from app.modules.classification_extraction.schemas import (
 logger = logging.getLogger("motion.llm_adapter")
 
 ISO_DATE_RE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
+HUMAN_DATE_RE = re.compile(
+    r"\b(\d{1,2})\s*(?:st|nd|rd|th)?\s+"
+    r"(January|February|March|April|May|June|July|August|September|October|November|December)"
+    r",?\s+(20\d{2})\b",
+    re.IGNORECASE,
+)
 URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+", re.IGNORECASE)
-SECTION_SPLIT_RE = re.compile(r"\n\s*(?:---+|===+|\d+\.\s+(?=[A-Z]))\s*")
+SECTION_SPLIT_RE = re.compile(r"\n\s*(?:---+|===+|(?=\d+\.\s+[A-Z0-9]))\s*")
+FOOTER_CUT_RE = re.compile(
+    r"\n\s*(?:WHAT YOU SHOULD DO:|Regards,|From:\s)",
+    re.IGNORECASE,
+)
 BRANCH_KEYWORDS = ["CSE", "ECE", "EEE", "ME", "CE", "IT", "AI", "DS", "B.Tech"]
 SEMESTER_RE = re.compile(r"\b([1-8])(?:st|nd|rd|th)\s+sem(?:ester)?\b", re.IGNORECASE)
 
@@ -81,7 +91,14 @@ def classify_category_rule(text: str) -> tuple[AnnouncementCategory, str | None,
         sub = "internship_offer" if "intern" in lower else "competition_win"
         return "student_achievements", sub, ["achievement"]
 
-    # 2. Workshops & Events (expert talks, alumni interactions, post-event recaps, campus sports)
+    # 2. Hackathons & Competitions (checked before Workshops & Events so hackathons aren't shadowed)
+    if any(
+        k in lower
+        for k in ["hackathon", "makeathon", "ideathon", "24-hour", "36-hour", "coding competition", "case study"]
+    ):
+        return "hackathons_competitions", "hackathon", ["hackathon"]
+
+    # 3. Workshops & Events (expert talks, alumni interactions, post-event recaps, campus sports)
     if any(
         k in lower
         for k in [
@@ -110,10 +127,6 @@ def classify_category_rule(text: str) -> tuple[AnnouncementCategory, str | None,
         else:
             sub = "workshop"
         return "workshops_events", sub, [sub]
-
-    # 3. Hackathons & Competitions
-    if any(k in lower for k in ["hackathon", "ideathon", "24-hour", "36-hour", "coding competition", "case study"]):
-        return "hackathons_competitions", "hackathon", ["hackathon"]
 
     # 4. Internships & Placements
     if any(k in lower for k in ["internship", "placement", "off-campus hiring", "summer drive", "hiring"]):
@@ -151,16 +164,36 @@ def _detect_mode(text: str) -> str | None:
 
 
 def _extract_deadline(text: str, tz_name: str) -> tuple[datetime | None, str | None]:
-    match = ISO_DATE_RE.search(text)
-    if not match:
-        return None, None
-    raw = match.group(1)
     try:
         tz = ZoneInfo(tz_name)
     except Exception:
         tz = ZoneInfo("UTC")
-    dt = datetime.strptime(raw, "%Y-%m-%d").replace(hour=23, minute=59, tzinfo=tz)
-    return dt, raw
+
+    def _find_date_in(segment: str) -> tuple[datetime | None, str | None]:
+        iso_match = ISO_DATE_RE.search(segment)
+        if iso_match:
+            raw = iso_match.group(1)
+            dt = datetime.strptime(raw, "%Y-%m-%d").replace(hour=23, minute=59, tzinfo=tz)
+            return dt, raw
+
+        human_match = HUMAN_DATE_RE.search(segment)
+        if human_match:
+            day_str, month_str, year_str = human_match.groups()
+            raw = human_match.group(0)
+            dt = datetime.strptime(f"{int(day_str)} {month_str} {year_str}", "%d %B %Y").replace(
+                hour=23, minute=59, tzinfo=tz
+            )
+            return dt, raw
+        return None, None
+
+    # Prefer explicit deadline lines over general event-date lines
+    for line in text.splitlines():
+        if any(k in line.lower() for k in ("deadline", "last date", "closes", "apply by")):
+            dt, raw = _find_date_in(line)
+            if dt is not None:
+                return dt, raw
+
+    return _find_date_in(text)
 
 
 class DeterministicFallbackExtractor:
@@ -179,21 +212,37 @@ class DeterministicFallbackExtractor:
         # Only split into multiple announcements if at least 2 sections contain their own URL
         sections_with_urls = [s for s in substantial if URL_RE.search(s)]
         if len(sections_with_urls) >= 2:
-            sections = sections_with_urls
+            sections = [FOOTER_CUT_RE.split(s, maxsplit=1)[0].strip() for s in sections_with_urls]
         else:
             sections = [redacted_text.strip() or subject]
 
+        parent_cat, parent_sub, parent_tags = classify_category_rule(subject)
         items: list[ExtractedAnnouncementItem] = []
+        seen_urls: set[str] = set()
+
         for idx, section in enumerate(sections):
             first_line = section.splitlines()[0].strip() if section.splitlines() else subject
-            title = subject.strip() if len(sections) == 1 else first_line[:280]
+            if len(sections) == 1:
+                title = subject.strip()
+            else:
+                # Strip leading "1. " numbering from digest item titles
+                title = re.sub(r"^\d+\.\s+", "", first_line).strip()[:280]
             if not title:
                 title = f"{subject.strip()} ({idx + 1})"
 
             combined = f"{title}\n{section}"
             category, subcategory, extra_tags = classify_category_rule(combined)
+            if len(sections) > 1 and category == "miscellaneous" and parent_cat != "miscellaneous":
+                category, subcategory, extra_tags = parent_cat, parent_sub, parent_tags
+
             section_urls = URL_RE.findall(section)
             reg_url = section_urls[0] if section_urls else (urls[0] if len(sections) == 1 and urls else None)
+            if len(sections) > 1 and reg_url:
+                norm_url = reg_url.rstrip("/").lower()
+                if norm_url in seen_urls:
+                    continue
+                seen_urls.add(norm_url)
+
             deadline_at, timing_raw = _extract_deadline(section, institution_timezone)
             mode = _detect_mode(section)
 

@@ -266,3 +266,75 @@ def test_regression_student_achievement_and_numbered_objectives() -> None:
     )
     assert len(event_res.output.announcements) == 1
     assert event_res.output.announcements[0].category == "workshops_events"
+
+
+def test_regression_phase3_5_digest_makeathon_dates_and_forwarded_dedup() -> None:
+    extractor = DeterministicFallbackExtractor()
+
+    # 1. REAL-01 style digest with repeated thread entries deduplicates to unique URLs & inherits hackathon category
+    digest_body = (
+        "1. Reddit Game of the Day\nPrize Pool: $35,000\nRegistration Deadline:\n8 December 2026\n"
+        "Registration:\nhttps://redditgameofday2026.devpost.com/\n"
+        "2. Relate by Neo4j\nPrize Details: Refer to official page\nRegistration Deadline:\n11 December 2026\n"
+        "Registration:\nhttps://relate.devpost.com/\n"
+        "WHAT YOU SHOULD DO:\nExplore the hackathons.\nRegards,\nTeam\n"
+        "From: Chairman\nSubject: 13 Global Hackathons\n"
+        "1. Reddit Game of the Day\nPrize Pool: $35,000\nRegistration Deadline:\n8 December 2026\n"
+        "Registration:\nhttps://redditgameofday2026.devpost.com/\n"
+    )
+    d_res = extractor.extract(
+        subject="7 Global Hackathons to Explore Before 2027",
+        redacted_text=digest_body,
+        sender_name="IGNITE HUB",
+        urls=[],
+        institution_timezone="Asia/Kolkata",
+    )
+    assert len(d_res.output.announcements) == 2
+    assert all(a.category == "hackathons_competitions" for a in d_res.output.announcements)
+    assert d_res.output.announcements[0].deadline_at.strftime("%Y-%m-%d") == "2026-12-08"
+
+    # 2. REAL-06 style makeathon is classified as hackathons_competitions
+    m_res = extractor.extract(
+        subject="MAKEATHON 9.0 || Official MLH Hackathon",
+        redacted_text="Join MAKEATHON 9.0, a 24-hour offline event with hands-on building.",
+        sender_name="IGNITE HUB",
+        urls=["https://makeathon-9.devfolio.co/"],
+        institution_timezone="Asia/Kolkata",
+    )
+    assert m_res.output.announcements[0].category == "hackathons_competitions"
+
+    # 3. REAL-05 style deadline line takes priority over event dates; missing year is not invented
+    r5_res = extractor.extract(
+        subject="Hack Sprint 3.0",
+        redacted_text=(
+            "Hackathon Dates: 5-6 February 2027\n"
+            "Registration & Idea Submission Deadline: 28 December 2026\n"
+            "Register at https://hacksprint-3.devfolio.co/overview"
+        ),
+        sender_name="IGNITE HUB",
+        urls=[],
+        institution_timezone="Asia/Kolkata",
+    )
+    assert r5_res.output.announcements[0].deadline_at.strftime("%Y-%m-%d") == "2026-12-28"
+
+    ambig_res = extractor.extract(
+        subject="Workshop Notice",
+        redacted_text="Join the workshop on 15 December (year omitted).",
+        sender_name="Club",
+        urls=[],
+        institution_timezone="Asia/Kolkata",
+    )
+    assert ambig_res.output.announcements[0].deadline_at is None
+
+    # 4. SYN-08 forwarded email produces same content_fingerprint as original
+    orig = normalize_email(
+        "Interested in GSoC 2027? Apply by 2026-12-30 at https://oss.college.edu/gsoc-2027",
+        subject="Google Summer of Code (GSoC) 2027",
+    )
+    fwd = normalize_email(
+        "---------- Forwarded message ---------\n"
+        "From: Open Source Cell <opensource@college.edu>\n\n"
+        "Interested in GSoC 2027? Apply by 2026-12-30 at https://oss.college.edu/gsoc-2027",
+        subject="Fwd: Google Summer of Code (GSoC) 2027",
+    )
+    assert orig.content_fingerprint == fwd.content_fingerprint

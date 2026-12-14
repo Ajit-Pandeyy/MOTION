@@ -10,6 +10,11 @@ TAG_RE = re.compile(r"<[^>]+>")
 URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+", re.IGNORECASE)
 WHITESPACE_RE = re.compile(r"[ \t]+")
 MULTI_NEWLINE_RE = re.compile(r"\n{3,}")
+FWD_SUBJECT_PREFIX_RE = re.compile(r"^(?:(?:fwd?|re)\s*:\s*)+", re.IGNORECASE)
+FWD_HEADER_LINE_RE = re.compile(
+    r"^(?:-{5,}\s*forwarded message\s*-{5,}|from:|sent:|to:|cc:|subject:|date:).*$",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 TRACKING_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "fbclid", "gclid"}
 
@@ -58,7 +63,10 @@ def normalize_email(raw_body: str | None, subject: str = "") -> NormalizedEmail:
             seen_urls.add(canon)
             extracted_urls.append(canon)
 
-    fp_basis = f"{clean_subject.lower()}\n{normalized_text.lower()}"
+    fp_subject = FWD_SUBJECT_PREFIX_RE.sub("", clean_subject).strip().lower()
+    fp_body = FWD_HEADER_LINE_RE.sub("", normalized_text)
+    fp_body = MULTI_NEWLINE_RE.sub("\n\n", fp_body).strip().lower()
+    fp_basis = f"{fp_subject}\n{fp_body}"
     content_fingerprint = hashlib.sha256(fp_basis.encode("utf-8")).hexdigest()
 
     return NormalizedEmail(
