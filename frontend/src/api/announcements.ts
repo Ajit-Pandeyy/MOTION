@@ -102,14 +102,17 @@ async function requestJson<T>(url: string, signal?: AbortSignal): Promise<T> {
     signal,
   });
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
+    let message =
+      response.status >= 500
+        ? "Backend API is unreachable. Make sure FastAPI is running on port 8000."
+        : `Request failed (${response.status})`;
     try {
       const errBody = await response.json();
       if (errBody?.error?.message) {
         message = errBody.error.message;
       }
     } catch {
-      // Ignore JSON parse errors on error bodies
+      // Ignore JSON parse errors on proxy/plain-text error bodies
     }
     throw new Error(message);
   }
