@@ -17,7 +17,11 @@ export function PickedForYouSection({
   return (
     <section aria-labelledby="picked-for-you-heading" className="space-y-3">
       <div>
-        <h2 id="picked-for-you-heading" className="text-sm font-semibold text-[var(--color-text-primary)]">
+        <h2
+          id="picked-for-you-heading"
+          style={{ fontFamily: "var(--font-display)" }}
+          className="text-[15px] font-bold tracking-[-0.01em] text-[var(--color-text-primary)]"
+        >
           Picked for You
         </h2>
         <p className="text-xs text-[var(--color-text-muted)]">

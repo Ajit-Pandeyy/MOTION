@@ -20,7 +20,11 @@ export function NextMovesSection({
     <section aria-labelledby="next-moves-heading" className="space-y-3">
       <div className="flex items-baseline justify-between">
         <div>
-          <h2 id="next-moves-heading" className="text-sm font-semibold text-[var(--color-text-primary)]">
+          <h2
+            id="next-moves-heading"
+            style={{ fontFamily: "var(--font-display)" }}
+            className="text-[15px] font-bold tracking-[-0.01em] text-[var(--color-text-primary)]"
+          >
             Your Next Moves
           </h2>
           <p className="text-xs text-[var(--color-text-muted)]">

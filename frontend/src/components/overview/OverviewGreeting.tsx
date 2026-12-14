@@ -24,7 +24,7 @@ export function OverviewGreeting({
           <h1
             id="overview-greeting-heading"
             style={{ fontFamily: "var(--font-display)" }}
-            className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--color-text-primary)] sm:text-[28px]"
+            className="mt-2 text-2xl font-bold tracking-[-0.02em] text-[var(--color-text-primary)] sm:text-[28px]"
           >
             {greeting}, {profile.firstName}.
           </h1>

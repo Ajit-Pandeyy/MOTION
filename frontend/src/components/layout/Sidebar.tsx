@@ -64,8 +64,8 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
             {!isCompact ? (
               <div className="leading-tight">
                 <span
-                  style={{ fontFamily: "var(--font-display)" }}
-                  className="block text-sm font-semibold tracking-[0.16em]"
+                  style={{ fontFamily: "var(--font-wordmark)" }}
+                  className="block text-[13px] font-bold tracking-[0.08em]"
                 >
                   MOTION
                 </span>

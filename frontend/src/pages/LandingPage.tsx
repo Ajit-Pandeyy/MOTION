@@ -8,7 +8,10 @@ export function LandingPage() {
       <div className="mx-auto max-w-4xl">
         <header className="mb-12 flex items-center justify-between border-b border-[var(--color-border-subtle)] pb-5">
           <div>
-            <p className="text-sm font-semibold tracking-[0.16em] text-[var(--color-text-primary)]">
+            <p
+              style={{ fontFamily: "var(--font-wordmark)" }}
+              className="text-sm font-bold tracking-[0.1em] text-[var(--color-text-primary)]"
+            >
               MOTION
             </p>
             <p className="text-xs text-[var(--color-text-muted)]">Stay in the motion.</p>

@@ -12,7 +12,11 @@ export function RecentCampusSection({ items, onOpenDetails }: RecentCampusSectio
     <section aria-labelledby="campus-activity-heading" className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h2 id="campus-activity-heading" className="text-sm font-semibold text-[var(--color-text-primary)]">
+          <h2
+            id="campus-activity-heading"
+            style={{ fontFamily: "var(--font-display)" }}
+            className="text-[15px] font-bold tracking-[-0.01em] text-[var(--color-text-primary)]"
+          >
             Recent Campus Activity
           </h2>
           <p className="text-xs text-[var(--color-text-muted)]">
