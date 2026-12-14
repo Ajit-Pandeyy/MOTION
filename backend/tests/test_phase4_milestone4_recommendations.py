@@ -259,3 +259,80 @@ def test_recommendations_handle_missing_profile_and_empty_preferences_gracefully
     assert ctx["high_id"] not in returned_ids
     assert ctx["med_id"] in returned_ids
     assert all(len(i["reasons"]) >= 1 for i in items)
+
+
+def test_scoring_bounds_dedup_and_workshop_past_deadline_still_upcoming() -> None:
+    from datetime import UTC, datetime
+
+    from app.modules.bookmarks_personalization.recommendations import (
+        _passes_hard_eligibility,
+        score_announcement,
+    )
+
+    now = datetime.now(UTC)
+    profile = UserProfile(
+        branch="CSE",
+        graduation_year=2027,
+        semester=6,
+        skills_json=["Python", "Kubernetes", "Terraform", "Docker", "Go"],
+        career_goals="Backend systems architecture and distributed cloud engineering",
+        preferences_json={
+            "preferred_categories": ["internships_placements"],
+            "opportunity_interests": ["Backend systems", "Cloud", "Open Source"],
+            "technology_interests": ["Python", "Kubernetes"],
+            "career_domains": ["Software Engineering"],
+            "learning_interests": ["Distributed Systems"],
+        },
+    )
+    ann = Announcement(
+        institution_id="00000000-0000-0000-0000-000000000001",
+        canonical_fingerprint="max-score-test",
+        title="Backend systems Cloud Python Kubernetes Terraform Docker Go internship",
+        description="Distributed cloud engineering software engineering open source",
+        category="internships_placements",
+        tags_json=["python", "cloud", "backend"],
+        branches_json=["CSE"],
+        years_json=[2027],
+        semesters_json=[6],
+        deadline_at=now + timedelta(days=1),
+        published_at=now,
+        visibility="PUBLIC",
+        publication_status="published",
+    )
+    sc, _, matched = score_announcement(
+        announcement=ann,
+        profile=profile,
+        bookmarked_categories={"internships_placements"},
+        is_already_bookmarked=False,
+        now=now,
+    )
+    assert 0.0 <= sc <= 100.0
+    # Multi-word interest "Backend systems" must prevent double-counting "backend" and "systems" as career tokens
+    assert "career:backend" not in matched
+    assert "career:systems" not in matched
+
+    # Upcoming workshop whose early registration deadline passed must remain eligible
+    upcoming_workshop = Announcement(
+        institution_id="00000000-0000-0000-0000-000000000001",
+        canonical_fingerprint="workshop-past-dl",
+        title="Systems Workshop",
+        category="workshops_events",
+        deadline_at=now - timedelta(days=1),
+        start_at=now + timedelta(days=3),
+        visibility="PUBLIC",
+        publication_status="published",
+    )
+    assert _passes_hard_eligibility(upcoming_workshop, profile, now) is True
+
+    # Expired internship without upcoming start must be excluded
+    expired_internship = Announcement(
+        institution_id="00000000-0000-0000-0000-000000000001",
+        canonical_fingerprint="intern-past-dl",
+        title="Expired Internship",
+        category="internships_placements",
+        deadline_at=now - timedelta(days=1),
+        start_at=now + timedelta(days=30),
+        visibility="PUBLIC",
+        publication_status="published",
+    )
+    assert _passes_hard_eligibility(expired_internship, profile, now) is False

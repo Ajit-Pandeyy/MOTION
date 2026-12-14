@@ -76,10 +76,12 @@ def _passes_hard_eligibility(
     now: datetime,
 ) -> bool:
     """Hard eligibility gate executed before any relevance scoring."""
-    # 1. Exclude expired application deadlines
+    # 1. Exclude expired application deadlines (while keeping upcoming workshops/events whose start_at is in the future)
     dl = _aware(announcement.deadline_at)
+    st = _aware(announcement.start_at)
     if dl is not None and dl < now:
-        return False
+        if not (announcement.category == "workshops_events" and st is not None and st >= now):
+            return False
 
     # 2. Enforce explicit branch/year/semester restrictions if profile has those values
     if profile is not None:
@@ -161,9 +163,11 @@ def score_announcement(
                 career_terms.append(sk.strip().lower())
     unique_career_terms = list(dict.fromkeys(career_terms))
     matched_career = [t for t in unique_career_terms if t in ann_tokens or t in ann_text]
-    # Avoid double counting exact terms already credited in interests
-    interest_lower_set = {m.lower() for m in matched_interests}
-    novel_career = [t for t in matched_career if t not in interest_lower_set]
+    # Avoid double counting exact terms or tokens already credited in interests
+    interest_token_set = {tok for m in matched_interests for tok in _tokenize(m)} | {
+        m.lower() for m in matched_interests
+    }
+    novel_career = [t for t in matched_career if t not in interest_token_set]
     if novel_career:
         score += min(weights.career_cap, len(novel_career) * weights.career_per_match)
         for c in novel_career[:3]:

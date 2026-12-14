@@ -6,7 +6,7 @@
 - **Hard Eligibility Before Scoring:**
   1. Only `publication_status == "published"` and `visibility in ("PUBLIC", "COHORT")` (`PERSONAL` excluded from shared recommendations).
   2. Explicit branch/year/semester restrictions must match the student's profile when set (fail-closed for `COHORT`).
-  3. Expired application opportunities (`deadline_at < now`) are excluded.
+  3. Expired application opportunities (`deadline_at < now`) are excluded (upcoming `workshops_events` with `start_at >= now` remain eligible).
 
 ## 2. Weighted Scoring Model (0–100 Scale)
 
