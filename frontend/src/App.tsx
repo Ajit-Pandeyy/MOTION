@@ -6,12 +6,14 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { LandingPage } from "./pages/LandingPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { TypographyPreviewPage } from "./pages/TypographyPreviewPage";
 import { CATEGORY_META, type AnnouncementCategorySlug } from "./types/announcement";
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/typography-preview" element={<TypographyPreviewPage />} />
 
       <Route
         path="/dashboard"

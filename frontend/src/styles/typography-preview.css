@@ -1,0 +1,65 @@
+/* Temporary self-hosted @font-face declarations for /typography-preview only. */
+
+@font-face {
+  font-family: "Preview-Syncopate";
+  src: url("/fonts/syncopate/syncopate-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Preview-Syncopate";
+  src: url("/fonts/syncopate/syncopate-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Preview-Michroma";
+  src: url("/fonts/michroma/michroma-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Preview-Audiowide";
+  src: url("/fonts/audiowide/audiowide-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Preview-ChakraPetch";
+  src: url("/fonts/chakrapetch/chakrapetch-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Preview-ChakraPetch";
+  src: url("/fonts/chakrapetch/chakrapetch-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Preview-Oxanium";
+  src: url("/fonts/oxanium/oxanium-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Preview-Oxanium";
+  src: url("/fonts/oxanium/oxanium-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

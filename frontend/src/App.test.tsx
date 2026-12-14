@@ -17,7 +17,7 @@ function renderWithProviders(initialRoute: string) {
 describe("MOTION Phase 4 Milestone 1.1 Personalized Overview", () => {
   it("renders the personalized Overview home with greeting, snapshot, next moves, and picked for you", () => {
     renderWithProviders("/dashboard");
-    expect(screen.getByRole("heading", { name: /good (morning|afternoon|evening), aarav\./i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /good (morning|afternoon|evening), ajit\./i })).toBeInTheDocument();
     expect(screen.getByText("B.Tech CSE")).toBeInTheDocument();
     expect(screen.getByText("3rd Year · Sem 6")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /your next moves/i })).toBeInTheDocument();
@@ -30,7 +30,7 @@ describe("MOTION Phase 4 Milestone 1.1 Personalized Overview", () => {
     renderWithProviders("/dashboard");
     const select = screen.getByLabelText(/preview as/i);
     fireEvent.change(select, { target: { value: "profile-ece-2" } });
-    expect(screen.getByRole("heading", { name: /priya\./i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /amisha\./i })).toBeInTheDocument();
     expect(screen.getByText("B.Tech ECE")).toBeInTheDocument();
     expect(screen.getByText("2nd Year · Sem 4")).toBeInTheDocument();
   });
@@ -58,5 +58,16 @@ describe("MOTION Phase 4 Milestone 1.1 Personalized Overview", () => {
     const main = screen.getByRole("main");
     expect(within(main).getAllByText(/Google Summer of Code/i).length).toBeGreaterThanOrEqual(1);
     expect(within(main).queryByText(/Hack Sprint 3.0/i)).not.toBeInTheDocument();
+  });
+
+  it("renders all five self-hosted display font candidates on /typography-preview", () => {
+    renderWithProviders("/typography-preview");
+    for (const name of ["Syncopate", "Michroma", "Audiowide", "Chakra Petch", "Oxanium"]) {
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    }
+    expect(screen.getAllByText("Good afternoon, Ajit.").length).toBeGreaterThanOrEqual(5);
+    expect(
+      screen.getAllByText("Your campus. Your opportunities. Your next move.").length
+    ).toBeGreaterThanOrEqual(5);
   });
 });

@@ -9,6 +9,7 @@
 __pycache__/
 *.py[cod]
 *$py.class
+*.egg-info/
 .venv/
 venv/
 .pytest_cache/
@@ -16,11 +17,15 @@ venv/
 .mypy_cache/
 htmlcov/
 .coverage
+*.db
+*.sqlite
 
 # Node / Frontend
 node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/coverage/
+*.tsbuildinfo
 *.local
 
 # IDE & OS
@@ -32,4 +37,5 @@ frontend/.vite/
 # Confidential Real Email Samples & Extracted Fixtures
 SDP/sample_emails/real_emails/
 SDP/sample_emails/normalized_real/
+eval_viewer.html
 *.msg
