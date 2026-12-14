@@ -1,0 +1,36 @@
+# MOTION — Project checkpoint
+Updated 14 December 2026. Working baseline for the consolidated MOTION conversation. Latest approved decisions supersede older roadmap and execution-prompt PDFs where they differ. Statuses are based on Antigravity's reports and user feedback, not an independent source-code audit.
+
+## Product and architecture
+MOTION — Stay in the motion. ABES Engineering College pilot for a campus announcement intelligence platform, initially B.Tech students. Convert relevant institutional Outlook announcements into validated, searchable, deduplicated canonical announcements with common and personalized feeds. Privacy, real usefulness, low operating cost, human-controlled publication.
+- Modular monolith: FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 16, React/Vite/TypeScript/Tailwind, PostgreSQL job queue/worker, MSAL/Graph integration, provider-independent LLM adapter with deterministic fallback. No unnecessary Redis/Kafka/vector DB/microservices.
+- Source emails remain private; canonical announcements separate from raw messages. PUBLIC = institution-wide to approved authenticated students, COHORT = eligible students, PERSONAL = restricted source owner; no automatic AI publication.
+- Eight categories: student_achievements, hackathons_competitions, internships_placements, career_opportunities, workshops_events, academic, notices_administration, miscellaneous.
+- Design approved: custom geometric bold M and forward-slanted MOTION SVG lettering; monochrome, Chakra Petch display, Inter body, responsive light/dark landing and dashboard. Preserve brand and UX. Overview differs from feed; Next Moves, Picked for You, Recent Campus Activity, profile/interest personalization.
+
+## Completed status
+- Phases 0/1: foundation, 14 entities, local PostgreSQL, health, config, migration, docs. Phase 2 Graph/MSAL mocked auth, encrypted cache, bounded/delta sync, CSRF and owner isolation; actual tenant consent and live Graph unverified.
+- Phase 3 processing: normalize, rule filter, pre-LLM dedup, multi-item extraction, validate/privacy, jobs and retries. Mock/HTTP adapters; no external LLM calls in reported evaluation.
+- Phase 3.5/3.6: 27-sample evaluation (11 real private .msg, 16 synthetic), reported category/relevance accuracy 100% on dataset, not general accuracy; REAL-01 exact 13 hackathons; false branch inference IT/AI fixed; distinct start/end vs explicit deadline; forwarded dedup; organizer contact vs private PII; local gitignored viewer. Attachments not parsed. 
+- Phase 4 M1/M1.1: dashboard, branding, typography, landing page; approved design. M2: migration 0002_subcategory applied, 12 idempotent synthetic announcements, typed read-only API with filters, pagination, detail, categories, upcoming; existing unauthenticated demo only sees public synthetic seed items. M3: migration 0003_profile_preferences applied; owner-scoped profile, preferences, bookmarks APIs and UI, CSRF, isolation; mock preview isolated. M4: deterministic scoring 0–100, hard eligibility, reason codes, recommendations and next-moves APIs; verified maximum 100, overlapping interest/career token dedup, stable ranking, upcoming workshops with past deadlines remain eligible without expired registration urgency. Final reported verification 40 backend tests, 8 frontend tests, all passing; Ruff/typecheck/build clean.
+- Key docs: PRD.md, ARCHITECTURE.md, DATA_MODEL.md, SECURITY_PRIVACY.md, IMPLEMENTATION_PLAN.md, INTELLIGENCE_EVALUATION_REPORT.md, ANNOUNCEMENT_TAXONOMY.md, PHASE_3_6_QUALITY_HARDENING_REPORT.md, RECOMMENDATION_ENGINE.md, BRAND_AND_LANDING_PAGE.md.
+- Core entities: institutions, users, user_profiles, mail_connections, sync_states, source_messages, extraction_runs, announcement_candidates, announcements, announcement_sources, bookmarks, jobs, moderation_events, audit_logs.
+- Local startup: Docker PostgreSQL; backend from backend/ with .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000; frontend from frontend/ npm run dev. Vite proxy targets 127.0.0.1:8000. 
+
+## Latest approved product decision
+Student authentication is separate from institutional ingestion. Student registration: full name, @abes.ac.in email, institution (ABES), a new MOTION password; manual admin identity review (domain alone is not proof of ownership). Pending approval screen only; approved students use dashboard, saved items, profile, recommendations. Rejected/suspended accounts cannot access protected content. No mandatory Microsoft login, student mailbox access or OTP for initial controlled pilot. Student approval one-time, not each login. Admin is separately securely provisioned; no self-assigned roles. Backend role/status/ownership checks, secure password hashing, session expiration and revocation, CSRF, audit trail, rate limiting. Do not misrepresent MOTION approval as official college approval. Before external pilot, implement a reliable way to verify identity and secure account recovery.
+- Ajit/admin only controls institutional mail ingestion. Live Entra/Graph still waiting for college IT. Preserve connector with authorized source only. Never import personal notices indiscriminately; select authorized institutional announcement messages, filter, redact, moderate before publication. Manual .eml/.msg upload as independent fallback, same pipeline. No need for student Outlook permissions.
+- Real feeds must be gated to approved institution members; preserve public marketing page with explicitly labeled synthetic preview. Existing anonymous API behavior is a necessary audit target, not a production policy.
+
+## Next milestone (not started)
+Phase 4.5.0: audit-only prompt already prepared in the consolidated chat; ask Antigravity for current auth/session/MSAL dependencies, schema, routes, RBAC, migration and moderation gap analysis. No code or migration yet. Review audit before implementation.
+4.5.1: independent email/password auth, account status gating and sessions.
+4.5.2: admin provisioning, RBAC, registration queue, approve/reject/suspend/reactivate, audit trail.
+4.5.3: admin UI for approval, users, candidate moderation, publications and audit logs.
+4.5.4: authorized admin .eml/.msg import, batch history, limits, safe parsing, same pipeline, no auto-publication; Graph remains optional until authorized.
+4.5.5: end-to-end multi-account testing and pilot readiness. Preserve and retest Phase 4.
+Phase 5: controlled pilot with permitted, curated institutional announcements, moderation, evaluation, privacy, cost, retention, security, deployment controls and small student cohort. Live Graph validated only if IT approves; live LLM separately validated only with approved data and budget.
+
+## Original references
+Five supplied shared threads: https://chatgpt.com/share/6b20078d-0294-83e8-84d8-8dc6a6ada500 ; https://chatgpt.com/share/6b2007a2-8f14-83ec-bb82-579f0cf44459 ; https://chatgpt.com/share/6b2007b4-d3ac-83ec-8c40-c27a335788ad ; https://chatgpt.com/share/6b2007c3-ca10-83ee-95b4-7274d70daeb9 ; https://chatgpt.com/share/6b2007cd-af34-83ec-8a07-a4887a2b1cd6.
+Original PDFs: Motion_System_Design_and_Development_Roadmap(1).pdf and Motion_Antigravity_Execution_Prompt(1).pdf. Their modular architecture, privacy, low-cost design and gated implementation principles remain valid; student identity and rollout sequencing have changed.
