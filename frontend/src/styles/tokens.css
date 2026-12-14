@@ -11,6 +11,8 @@
   --color-border-strong: rgba(28, 28, 28, 0.16);
 
   /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-display: "Oklean", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
   --color-text-primary: #1C1C1C;
   --color-text-secondary: #6B7280;
   --color-text-muted: #9CA3AF;

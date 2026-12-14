@@ -1,0 +1,84 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import type { DashboardShellContext } from "../components/layout/DashboardShell";
+import { ActivitySnapshot } from "../components/overview/ActivitySnapshot";
+import { NextMovesSection } from "../components/overview/NextMovesSection";
+import { OverviewGreeting } from "../components/overview/OverviewGreeting";
+import { PickedForYouSection } from "../components/overview/PickedForYouSection";
+import { RecentCampusSection } from "../components/overview/RecentCampusSection";
+import {
+  buildPersonalizedOverview,
+  DEFAULT_STUDENT_PROFILE,
+  MOCK_STUDENT_PROFILES,
+} from "../data/mockProfile";
+
+interface OverviewPageProps {
+  ctx: DashboardShellContext;
+}
+
+export function OverviewPage({ ctx }: OverviewPageProps) {
+  const [profileId, setProfileId] = useState(DEFAULT_STUDENT_PROFILE.id);
+
+  const activeProfile =
+    MOCK_STUDENT_PROFILES.find((p) => p.id === profileId) ?? DEFAULT_STUDENT_PROFILE;
+
+  const searchFiltered = useMemo(() => {
+    const q = ctx.searchQuery.trim().toLowerCase();
+    if (!q) return ctx.announcements;
+    return ctx.announcements.filter((item) => {
+      const hay = `${item.title} ${item.description} ${item.organizer} ${item.tags.join(" ")}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [ctx.announcements, ctx.searchQuery]);
+
+  const overview = useMemo(
+    () => buildPersonalizedOverview(searchFiltered, ctx.savedIds, activeProfile),
+    [searchFiltered, ctx.savedIds, activeProfile]
+  );
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-7">
+      <OverviewGreeting
+        profile={activeProfile}
+        profiles={MOCK_STUDENT_PROFILES}
+        onSwitchProfile={setProfileId}
+      />
+
+      {ctx.searchQuery.trim() ? (
+        <div className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-4 py-2.5 text-xs">
+          <span className="text-[var(--color-text-secondary)]">
+            Filtering Overview by <strong>“{ctx.searchQuery}”</strong>
+          </span>
+          <Link to="/announcements" className="font-medium text-[var(--color-accent)] hover:underline">
+            Search all updates →
+          </Link>
+        </div>
+      ) : null}
+
+      <ActivitySnapshot
+        relevantCount={overview.relevantCount}
+        upcomingDeadlinesCount={overview.upcomingDeadlinesCount}
+        savedCount={overview.savedCount}
+      />
+
+      <NextMovesSection
+        items={overview.nextMoves}
+        savedIds={ctx.savedIds}
+        onToggleSave={ctx.onToggleSave}
+        onOpenDetails={ctx.onSelectAnnouncement}
+      />
+
+      <PickedForYouSection
+        items={overview.pickedForYou}
+        savedIds={ctx.savedIds}
+        onToggleSave={ctx.onToggleSave}
+        onOpenDetails={ctx.onSelectAnnouncement}
+      />
+
+      <RecentCampusSection
+        items={overview.recentCampus}
+        onOpenDetails={ctx.onSelectAnnouncement}
+      />
+    </div>
+  );
+}

@@ -4,6 +4,7 @@ import { StateBlock } from "./components/ui/StateBlock";
 import { DEFAULT_INTERESTS } from "./data/mockAnnouncements";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LandingPage } from "./pages/LandingPage";
+import { OverviewPage } from "./pages/OverviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { CATEGORY_META, type AnnouncementCategorySlug } from "./types/announcement";
 
@@ -16,7 +17,7 @@ export function AppRoutes() {
         path="/dashboard"
         element={
           <DashboardShell breadcrumbSection="Workspace" breadcrumbPage="Overview">
-            {(ctx) => <DashboardPage ctx={ctx} />}
+            {(ctx) => <OverviewPage ctx={ctx} />}
           </DashboardShell>
         }
       />

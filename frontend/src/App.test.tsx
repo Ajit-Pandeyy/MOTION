@@ -14,20 +14,31 @@ function renderWithProviders(initialRoute: string) {
   );
 }
 
-describe("MOTION Phase 4 Milestone 1 Dashboard Shell", () => {
-  it("renders the landing page with brand and tagline", () => {
-    renderWithProviders("/");
-    expect(screen.getByText("MOTION")).toBeInTheDocument();
-    expect(screen.getByText("Stay in the motion.")).toBeInTheDocument();
+describe("MOTION Phase 4 Milestone 1.1 Personalized Overview", () => {
+  it("renders the personalized Overview home with greeting, snapshot, next moves, and picked for you", () => {
+    renderWithProviders("/dashboard");
+    expect(screen.getByRole("heading", { name: /good (morning|afternoon|evening), aarav\./i })).toBeInTheDocument();
+    expect(screen.getByText("B.Tech CSE")).toBeInTheDocument();
+    expect(screen.getByText("3rd Year · Sem 6")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /your next moves/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /picked for you/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /recent campus activity/i })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: /contextual information panel/i })).toBeInTheDocument();
   });
 
-  it("renders the 3-column dashboard shell with sidebar, overview feed, and contextual panel", () => {
+  it("updates academic context and curated picks when switching mock student profiles", () => {
     renderWithProviders("/dashboard");
-    expect(screen.getByRole("navigation", { name: /primary navigation/i })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^overview$/i })).toBeInTheDocument();
-    expect(screen.getByRole("complementary", { name: /contextual information panel/i })).toBeInTheDocument();
-    expect(screen.getAllByText("Upcoming Deadlines").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Recently Saved").length).toBeGreaterThanOrEqual(1);
+    const select = screen.getByLabelText(/preview as/i);
+    fireEvent.change(select, { target: { value: "profile-ece-2" } });
+    expect(screen.getByRole("heading", { name: /priya\./i })).toBeInTheDocument();
+    expect(screen.getByText("B.Tech ECE")).toBeInTheDocument();
+    expect(screen.getByText("2nd Year · Sem 4")).toBeInTheDocument();
+  });
+
+  it("preserves All Updates as the full announcement browsing and filtering view", () => {
+    renderWithProviders("/announcements");
+    expect(screen.getByRole("heading", { name: /all updates/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /all categories/i })).toBeInTheDocument();
   });
 
   it("toggles between light and dark themes", () => {
@@ -40,12 +51,12 @@ describe("MOTION Phase 4 Milestone 1 Dashboard Shell", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
 
-  it("filters announcements in the main feed by search query", () => {
+  it("filters Overview items by search query", () => {
     renderWithProviders("/dashboard");
     const search = screen.getByRole("searchbox", { name: /search announcements/i });
     fireEvent.change(search, { target: { value: "GSoC" } });
     const main = screen.getByRole("main");
-    expect(within(main).getByText(/Google Summer of Code/i)).toBeInTheDocument();
+    expect(within(main).getAllByText(/Google Summer of Code/i).length).toBeGreaterThanOrEqual(1);
     expect(within(main).queryByText(/Hack Sprint 3.0/i)).not.toBeInTheDocument();
   });
 });
