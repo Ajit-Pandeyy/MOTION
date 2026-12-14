@@ -77,7 +77,7 @@ export function LandingPage() {
       <header className="sticky top-0 z-30 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link to="/" aria-label="MOTION home" className="shrink-0">
-            <MotionLogo markClassName="h-5 w-6" wordmarkClassName="h-3.5 w-auto" />
+            <MotionLogo markClassName="h-6 w-[27px]" wordmarkClassName="h-4 w-auto" />
           </Link>
 
           <nav aria-label="Landing navigation" className="hidden items-center gap-7 text-[13px] text-[var(--color-text-secondary)] md:flex">
@@ -160,7 +160,7 @@ export function LandingPage() {
             {/* Preview Window Header */}
             <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-4 py-2.5 text-xs">
               <div className="flex items-center gap-2">
-                <MotionMark className="h-3.5 w-4 text-[var(--color-text-primary)]" />
+                <MotionMark className="h-4 w-[18px] text-[var(--color-text-primary)]" />
                 <span className="font-medium text-[var(--color-text-secondary)]">
                   Workspace / Overview
                 </span>
@@ -400,7 +400,7 @@ export function LandingPage() {
       {/* Section 8 — Minimal Footer */}
       <footer className="border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] py-10">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6">
-          <MotionLogo showTagline markClassName="h-5 w-6" wordmarkClassName="h-3.5 w-auto" />
+          <MotionLogo showTagline markClassName="h-6 w-[27px]" wordmarkClassName="h-4 w-auto" />
 
           <div className="flex flex-wrap items-center gap-5 text-xs text-[var(--color-text-secondary)]">
             <Link to="/dashboard" className="hover:text-[var(--color-text-primary)]">

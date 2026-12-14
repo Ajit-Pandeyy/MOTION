@@ -63,8 +63,8 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
             <MotionLogo
               showTagline
               compact={isCompact}
-              markClassName="h-5 w-6"
-              wordmarkClassName="h-3 w-auto"
+              markClassName="h-[22px] w-[25px]"
+              wordmarkClassName="h-3.5 w-auto"
             />
           </NavLink>
           {mobileOpen ? (

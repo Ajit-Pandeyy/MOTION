@@ -3,20 +3,21 @@ interface MotionMarkProps {
 }
 
 /**
- * Standalone angular geometric M symbol inspired by the brand reference.
+ * Standalone angular geometric M symbol with balanced 10-unit legs and crisp chevron cut.
  * Uses currentColor so it adapts seamlessly across light and dark themes.
  */
-export function MotionMark({ className = "h-6 w-7" }: MotionMarkProps) {
+export function MotionMark({ className = "h-6 w-[27px]" }: MotionMarkProps) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 64 56"
       fill="none"
+      shapeRendering="geometricPrecision"
       aria-hidden="true"
       className={className}
     >
-      <path d="M12 4L33 27L56 4V14L33 38L10 14L12 4Z" fill="currentColor" />
-      <path d="M9 21L33 46L57 21L53 52H44L46 35L33 49L20 35L18 52H9L9 21Z" fill="currentColor" />
+      <path d="M6 4L32 30L58 4V14L32 40L6 14V4Z" fill="currentColor" />
+      <path d="M6 21L32 47L58 21V52H48V35L32 51L16 35V52H6V21Z" fill="currentColor" />
     </svg>
   );
 }
@@ -34,6 +35,7 @@ export function MotionWordmark({ className = "h-4 w-auto" }: MotionWordmarkProps
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 282 52"
       fill="none"
+      shapeRendering="geometricPrecision"
       role="img"
       aria-label="MOTION"
       className={className}
@@ -70,8 +72,8 @@ interface MotionLogoProps {
 export function MotionLogo({
   showTagline = false,
   compact = false,
-  markClassName = "h-5 w-6",
-  wordmarkClassName = "h-3.5 w-auto",
+  markClassName = "h-6 w-[27px]",
+  wordmarkClassName = "h-4 w-auto",
 }: MotionLogoProps) {
   return (
     <span className="inline-flex items-center gap-2.5 text-[var(--color-text-primary)]">

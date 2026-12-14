@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" fill="none" shape-rendering="geometricPrecision">
   <style>
     path { fill: #1C1C1C; }
     @media (prefers-color-scheme: dark) { path { fill: #F4F4F5; } }
   </style>
-  <path d="M12 4L33 27L56 4V14L33 38L10 14L12 4Z"/>
-  <path d="M9 21L33 46L57 21L53 52H44L46 35L33 49L20 35L18 52H9L9 21Z"/>
+  <path d="M6 4L32 30L58 4V14L32 40L6 14V4Z"/>
+  <path d="M6 21L32 47L58 21V52H48V35L32 51L16 35V52H6V21Z"/>
 </svg>
