@@ -6,6 +6,7 @@ import { NextMovesSection } from "../components/overview/NextMovesSection";
 import { OverviewGreeting } from "../components/overview/OverviewGreeting";
 import { PickedForYouSection } from "../components/overview/PickedForYouSection";
 import { RecentCampusSection } from "../components/overview/RecentCampusSection";
+import { StateBlock } from "../components/ui/StateBlock";
 import {
   buildPersonalizedOverview,
   DEFAULT_STUDENT_PROFILE,
@@ -55,30 +56,61 @@ export function OverviewPage({ ctx }: OverviewPageProps) {
         </div>
       ) : null}
 
-      <ActivitySnapshot
-        relevantCount={overview.relevantCount}
-        upcomingDeadlinesCount={overview.upcomingDeadlinesCount}
-        savedCount={overview.savedCount}
-      />
+      {ctx.loading ? (
+        <StateBlock
+          eyebrow="Loading"
+          title="Loading campus announcements"
+          description="Fetching published announcements from the MOTION API."
+        />
+      ) : ctx.error ? (
+        <StateBlock
+          eyebrow="Connection Error"
+          title="Unable to load announcements"
+          description={ctx.error}
+          action={
+            <button
+              type="button"
+              onClick={ctx.reload}
+              className="rounded-[var(--radius-md)] bg-[var(--color-accent)] px-3.5 py-2 text-xs font-medium text-white hover:bg-[var(--color-accent-hover)]"
+            >
+              Retry
+            </button>
+          }
+        />
+      ) : ctx.announcements.length === 0 ? (
+        <StateBlock
+          eyebrow="Empty"
+          title="No published announcements yet"
+          description="Published institutional and cohort-eligible announcements will appear here once available."
+        />
+      ) : (
+        <>
+          <ActivitySnapshot
+            relevantCount={overview.relevantCount}
+            upcomingDeadlinesCount={overview.upcomingDeadlinesCount}
+            savedCount={overview.savedCount}
+          />
 
-      <NextMovesSection
-        items={overview.nextMoves}
-        savedIds={ctx.savedIds}
-        onToggleSave={ctx.onToggleSave}
-        onOpenDetails={ctx.onSelectAnnouncement}
-      />
+          <NextMovesSection
+            items={overview.nextMoves}
+            savedIds={ctx.savedIds}
+            onToggleSave={ctx.onToggleSave}
+            onOpenDetails={ctx.onSelectAnnouncement}
+          />
 
-      <PickedForYouSection
-        items={overview.pickedForYou}
-        savedIds={ctx.savedIds}
-        onToggleSave={ctx.onToggleSave}
-        onOpenDetails={ctx.onSelectAnnouncement}
-      />
+          <PickedForYouSection
+            items={overview.pickedForYou}
+            savedIds={ctx.savedIds}
+            onToggleSave={ctx.onToggleSave}
+            onOpenDetails={ctx.onSelectAnnouncement}
+          />
 
-      <RecentCampusSection
-        items={overview.recentCampus}
-        onOpenDetails={ctx.onSelectAnnouncement}
-      />
+          <RecentCampusSection
+            items={overview.recentCampus}
+            onOpenDetails={ctx.onSelectAnnouncement}
+          />
+        </>
+      )}
     </div>
   );
 }

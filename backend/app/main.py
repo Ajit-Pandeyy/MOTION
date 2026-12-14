@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.database import check_database_connection
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
+from app.modules.announcements_moderation.router import router as announcements_router
 from app.modules.authentication.router import router as auth_router
 from app.modules.mail_connections.router import router as mail_connections_router
 
@@ -52,6 +53,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_router, prefix=settings.api_v1_prefix)
     app.include_router(mail_connections_router, prefix=settings.api_v1_prefix)
+    app.include_router(announcements_router, prefix=settings.api_v1_prefix)
 
     @app.get(
         f"{settings.api_v1_prefix}/health",

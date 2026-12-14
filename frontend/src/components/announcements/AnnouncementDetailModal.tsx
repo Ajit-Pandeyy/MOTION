@@ -1,4 +1,6 @@
 import { Bookmark, Calendar, ExternalLink, MapPin, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { fetchAnnouncementDetail } from "../../api/announcements";
 import type { AnnouncementItem } from "../../types/announcement";
 import { CATEGORY_META } from "../../types/announcement";
 import { Badge } from "../ui/Badge";
@@ -16,9 +18,36 @@ export function AnnouncementDetailModal({
   onToggleSave,
   onClose,
 }: AnnouncementDetailModalProps) {
-  if (!item) return null;
+  const [detail, setDetail] = useState<AnnouncementItem | null>(item);
+  const [loadingDetail, setLoadingDetail] = useState(false);
 
-  const catMeta = CATEGORY_META[item.category];
+  useEffect(() => {
+    if (!item) {
+      setDetail(null);
+      return;
+    }
+    setDetail(item);
+    if (item.isMock) return;
+
+    const controller = new AbortController();
+    setLoadingDetail(true);
+    fetchAnnouncementDetail(item.id, controller.signal)
+      .then((fresh) => {
+        setDetail(fresh);
+        setLoadingDetail(false);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setLoadingDetail(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [item]);
+
+  if (!detail) return null;
+
+  const catMeta = CATEGORY_META[detail.category];
 
   return (
     <div
@@ -31,8 +60,8 @@ export function AnnouncementDetailModal({
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="pastel">{catMeta.label}</Badge>
-            {item.subcategory ? <Badge tone="neutral">{item.subcategory}</Badge> : null}
-            <Badge tone="neutral">Mock Preview</Badge>
+            {detail.subcategory ? <Badge tone="neutral">{detail.subcategory}</Badge> : null}
+            {loadingDetail ? <Badge tone="neutral">Refreshing…</Badge> : null}
           </div>
           <button
             type="button"
@@ -48,36 +77,36 @@ export function AnnouncementDetailModal({
           id="detail-modal-title"
           className="mt-4 text-lg font-semibold leading-snug text-[var(--color-text-primary)]"
         >
-          {item.title}
+          {detail.title}
         </h2>
         <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-          Issued by {item.organizer} · Published {item.publishedAt}
+          Issued by {detail.organizer} · Published {detail.publishedAt}
         </p>
 
         <p className="mt-4 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-          {item.description}
+          {detail.description}
         </p>
 
         <dl className="mt-5 grid grid-cols-1 gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4 text-xs sm:grid-cols-2">
           <div>
             <dt className="micro-label">Eligibility</dt>
             <dd className="mt-1 text-[var(--color-text-primary)]">
-              {item.eligibility || "Not specified"}
+              {detail.eligibility || "Not specified"}
             </dd>
           </div>
           <div>
             <dt className="micro-label">Deadline</dt>
             <dd className="mt-1 inline-flex items-center gap-1 text-[var(--color-text-primary)] tabular-nums">
               <Calendar className="h-3.5 w-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
-              <span>{item.deadlineLabel || "No deadline specified"}</span>
+              <span>{detail.deadlineLabel || "No deadline specified"}</span>
             </dd>
           </div>
-          {item.venue || item.mode ? (
+          {detail.venue || detail.mode ? (
             <div>
               <dt className="micro-label">Venue / Mode</dt>
               <dd className="mt-1 inline-flex items-center gap-1 text-[var(--color-text-primary)]">
                 <MapPin className="h-3.5 w-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
-                <span>{[item.mode, item.venue].filter(Boolean).join(" · ")}</span>
+                <span>{[detail.mode, detail.venue].filter(Boolean).join(" · ")}</span>
               </dd>
             </div>
           ) : null}
@@ -86,16 +115,16 @@ export function AnnouncementDetailModal({
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] pt-4">
           <button
             type="button"
-            onClick={() => onToggleSave(item.id)}
+            onClick={() => onToggleSave(detail.id)}
             className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)]"
           >
             <Bookmark className="h-3.5 w-3.5" fill={isSaved ? "currentColor" : "none"} />
             <span>{isSaved ? "Saved" : "Save"}</span>
           </button>
 
-          {item.registrationUrl ? (
+          {detail.registrationUrl ? (
             <a
-              href={item.registrationUrl}
+              href={detail.registrationUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[var(--color-accent-hover)]"

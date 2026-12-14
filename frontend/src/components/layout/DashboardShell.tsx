@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { DEFAULT_INTERESTS, MOCK_ANNOUNCEMENTS } from "../../data/mockAnnouncements";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { fetchAnnouncements, fetchUpcomingAnnouncements } from "../../api/announcements";
+import { DEFAULT_INTERESTS } from "../../data/mockAnnouncements";
 import type { AnnouncementItem } from "../../types/announcement";
 import { AnnouncementDetailModal } from "../announcements/AnnouncementDetailModal";
 import { RightPanel } from "./RightPanel";
@@ -8,6 +9,10 @@ import { TopBar } from "./TopBar";
 
 export interface DashboardShellContext {
   announcements: AnnouncementItem[];
+  upcomingAnnouncements: AnnouncementItem[];
+  loading: boolean;
+  error: string | null;
+  reload: () => void;
   savedIds: string[];
   onToggleSave: (id: string) => void;
   onSelectAnnouncement: (item: AnnouncementItem) => void;
@@ -29,8 +34,41 @@ export function DashboardShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [savedIds, setSavedIds] = useState<string[]>(["mock-ann-1", "mock-ann-3"]);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
   const [selectedItem, setSelectedItem] = useState<AnnouncementItem | null>(null);
+
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [upcomingAnnouncements, setUpcomingAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const reload = useCallback(() => {
+    setReloadTick((t) => t + 1);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+
+    Promise.all([
+      fetchAnnouncements({ page_size: 50 }, controller.signal),
+      fetchUpcomingAnnouncements(10, controller.signal),
+    ])
+      .then(([listRes, upcomingRes]) => {
+        setAnnouncements(listRes.items);
+        setUpcomingAnnouncements(upcomingRes);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(err instanceof Error ? err.message : "Failed to load announcements.");
+        setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [reloadTick]);
 
   const handleToggleSave = (id: string) => {
     setSavedIds((prev) =>
@@ -62,7 +100,11 @@ export function DashboardShell({
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1 px-4 py-6 sm:px-7">
             {children({
-              announcements: MOCK_ANNOUNCEMENTS,
+              announcements,
+              upcomingAnnouncements,
+              loading,
+              error,
+              reload,
               savedIds,
               onToggleSave: handleToggleSave,
               onSelectAnnouncement: setSelectedItem,
@@ -71,7 +113,8 @@ export function DashboardShell({
           </main>
 
           <RightPanel
-            announcements={MOCK_ANNOUNCEMENTS}
+            announcements={announcements}
+            upcomingAnnouncements={upcomingAnnouncements}
             savedIds={savedIds}
             interests={DEFAULT_INTERESTS}
             onSelectAnnouncement={setSelectedItem}

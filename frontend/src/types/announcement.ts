@@ -25,7 +25,7 @@ export interface AnnouncementItem {
   tags: string[];
   isForYou?: boolean;
   isCampusUpdate?: boolean;
-  isMock: true;
+  isMock?: boolean;
 }
 
 export const CATEGORY_META: Record<

@@ -4,6 +4,7 @@ import { CATEGORY_META } from "../../types/announcement";
 
 interface RightPanelProps {
   announcements: AnnouncementItem[];
+  upcomingAnnouncements?: AnnouncementItem[];
   savedIds: string[];
   interests: string[];
   onSelectAnnouncement: (item: AnnouncementItem) => void;
@@ -13,15 +14,14 @@ interface RightPanelProps {
 
 export function RightPanel({
   announcements,
+  upcomingAnnouncements: upcomingProp,
   savedIds,
   interests,
   onSelectAnnouncement,
   open,
   onCloseMobile,
 }: RightPanelProps) {
-  const upcomingDeadlines = announcements
-    .filter((a) => Boolean(a.deadlineAt))
-    .slice(0, 4);
+  const upcomingDeadlines = (upcomingProp ?? announcements.filter((a) => Boolean(a.deadlineAt))).slice(0, 4);
 
   const recentlySaved = announcements.filter((a) => savedIds.includes(a.id)).slice(0, 3);
   const campusUpdates = announcements.filter((a) => a.isCampusUpdate).slice(0, 3);
