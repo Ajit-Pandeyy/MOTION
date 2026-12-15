@@ -37,7 +37,7 @@ class ParsedEmailMessage:
 
 
 def _is_eligible_image_candidate(content_type: str | None, filename: str | None) -> bool:
-    ctype = (content_type or "").split(";")[0].strip().lower()
+    ctype = (content_type or "").replace("\x00", "").split(";")[0].strip().lower()
     if ctype in _ELIGIBLE_IMAGE_TYPES:
         return True
     if ctype and ctype != "application/octet-stream":

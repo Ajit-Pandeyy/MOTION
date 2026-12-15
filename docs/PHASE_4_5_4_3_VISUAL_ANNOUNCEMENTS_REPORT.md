@@ -42,5 +42,18 @@ Verified `alembic upgrade head`, `alembic downgrade -1`, and `alembic upgrade he
 - **Frontend TypeScript & Build:** `cd frontend && npx tsc -b && npm run build` -> passed.
 - **Browser Verification:** Verified `/` and `/login` in both dark and light themes at `1440×900` (`http://127.0.0.1:5174/`) with zero console errors and zero horizontal overflow.
 
-## 7. Next Phase
+## 7. Corrective Patch — IMLC 2026 `.msg` Media & Competition Classification
+During manual verification of `Opportunity to Participate in International Machine Learning Competition (IMLC) 2026.msg`, two issues were diagnosed and resolved:
+1. **Missing Extracted Poster in Moderation Drawer (Root Cause & Fix):**
+   - **Root Cause:** `parse_msg_bytes` and `MediaService` already extracted and stored the embedded `image.png` (`438,407` bytes, `773 × 1280` px) into `source_message_media` (`sm_count = 1`), but the long-running background worker process (`python -m app.modules.background_jobs.worker`, started prior to Phase 4.5.4.3) did not have `--reload` and executed pre-4.5.4.3 `pipeline.py` code without `attach_source_media_to_candidates`, leaving `candidate_media` empty (`0` rows).
+   - **Fixes:** Hardened `_is_eligible_image_candidate` in `email_parser.py` to strip `\x00` null bytes from raw MIME types; updated `AdminModerationService.get_candidate` in `admin_moderation.py` to automatically sync missing `CandidateMedia` rows (`is_selected=False`) from `SourceMessageMedia` if present; and added `POST /api/v1/admin/candidates/{candidate_id}/re-evaluate` (plus a **Re-evaluate** action in `AdminModerationPage.tsx`).
+2. **Competition Classification (`miscellaneous` -> `hackathons_competitions`):**
+   - **Root Cause:** `classify_category_rule` in `llm_adapter.py` only checked a narrow list of hackathon keywords and missed machine learning competitions, datathons, competitive programming contests, AI/innovation challenges, and participation-intent competition notices. Additionally, `"intern" in lower` inside the `student_achievements` branch matched `"international"`, mis-tagging `"International ... Competition"` wins as `internship_offer`.
+   - **Fix:** Expanded `classify_category_rule` to recognize ML competitions (`ml_competition`), datathons, coding/competitive programming contests (`coding_competition`), and innovation/technical competitions (`competition`) with evidence-supported tags, while using word-boundary `\bintern(ship|s)?\b` and expanded achievement-win phrases (`won 1st`, `won first`, `winner of`, `bagged`, `runner-up`, `secured rank`) so competition results stay in `student_achievements`.
+3. **Existing Candidate Repair & Verification:**
+   - Re-evaluated the existing pending IMLC 2026 candidate (`71b803a7-e3cf-4c56-83a6-52869b94a328`) without creating duplicate records: updated to `hackathons_competitions` / `ml_competition` (`['machine-learning', 'competition']`), attached `image.png` (`773 × 1280`, `is_selected=False`), and left `review_status="pending"`.
+   - Re-ran all 12 real `.msg` samples locally, confirming IMLC 2026 extracts `1` image and classifies as `hackathons_competitions` / `ml_competition` with zero regressions on the other 11 samples.
+   - **Verification:** `ruff check app tests` (0 errors), `pytest -v` (`58 passed`), `vitest run` (`17 passed`), `tsc -b && vite build` passed, and authenticated browser verification on `/admin/moderation` confirmed `Hackathons & Competitions`, `ml_competition`, and the `image.png` (`773 × 1280 px`) poster thumbnail rendered cleanly.
+
+## 8. Next Phase
 Phase 4.5.4.3 is complete. Stopping here before **Phase 4.5.5** as instructed.

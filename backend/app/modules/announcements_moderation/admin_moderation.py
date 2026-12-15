@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import MotionError, NotFoundError
 from app.modules.announcements_moderation.models import (
@@ -19,12 +20,16 @@ from app.modules.announcements_moderation.schemas import AnnouncementMediaItem, 
 from app.modules.announcements_moderation.service import load_announcement_media_map
 from app.modules.authentication.dependencies import require_csrf, require_roles
 from app.modules.background_jobs.models import AuditLog
+from app.modules.classification_extraction.llm_adapter import MockLLMAdapter, classify_category_rule
 from app.modules.classification_extraction.models import AnnouncementCandidate
 from app.modules.classification_extraction.schemas import AnnouncementCategory, EventMode
 from app.modules.deduplication.service import compute_candidate_fingerprint, find_matching_announcement
+from app.modules.email_normalization.service import normalize_email
 from app.modules.ingestion_sync.models import SourceMessage
 from app.modules.media.models import AnnouncementMedia, CandidateMedia, MediaAsset, SourceMessageMedia
+from app.modules.media.service import MediaService
 from app.modules.users_institutions.models import User
+from app.modules.validation_privacy.service import redact_pii
 
 VisibilityOption = Literal["PUBLIC", "COHORT", "PERSONAL"]
 
@@ -327,7 +332,92 @@ class AdminModerationService:
             )
         base = _to_candidate_summary(c)
         media_items = self._load_candidate_media_items(db, c)
+        if not media_items:
+            added = MediaService(get_settings()).attach_source_media_to_candidates(db, c.source_message_id)
+            if added > 0:
+                db.commit()
+                media_items = self._load_candidate_media_items(db, c)
         return CandidateDetailResponse(**base.model_dump(), source=safe_src, media=media_items)
+
+    def re_evaluate_candidate(
+        self,
+        db: Session,
+        actor: User,
+        candidate_id: uuid.UUID,
+    ) -> CandidateDetailResponse:
+        c = self._get_candidate(db, actor, candidate_id)
+        if c.review_status != "pending":
+            raise MotionError(
+                f"Only pending candidates can be re-evaluated (current status: '{c.review_status}').",
+                code="invalid_candidate_state",
+                status_code=409,
+            )
+        src = db.get(SourceMessage, c.source_message_id)
+        if src is None or src.institution_id != actor.institution_id:
+            raise NotFoundError("Source message not found.")
+
+        norm = normalize_email(src.subject, src.raw_body_text)
+        redacted_body, _ = redact_pii(norm.normalized_text)
+        extracted = MockLLMAdapter().extract(
+            subject=src.subject,
+            redacted_text=redacted_body,
+            sender_name=src.sender_name,
+            urls=norm.extracted_urls,
+            institution_timezone="Asia/Kolkata",
+        )
+        if len(extracted.output.announcements) == 1:
+            item = extracted.output.announcements[0]
+            c.title = item.title
+            c.description = item.description
+            c.organizer = item.organizer
+            c.category = item.category
+            c.subcategory = item.subcategory
+            c.registration_url = item.registration_url
+            c.start_at = item.start_at
+            c.end_at = item.end_at
+            c.deadline_at = item.deadline_at
+            c.timing_raw_text = item.timing_raw_text
+            c.location = item.location
+            c.mode = item.mode
+            c.eligibility_text = item.eligibility_text
+            c.branches_json = item.branches
+            c.years_json = item.years
+            c.semesters_json = item.semesters
+            c.tags_json = item.tags
+            c.confidence = item.confidence
+        else:
+            cat, sub, rule_tags = classify_category_rule(f"{c.title}\n{c.description or ''}")
+            c.category = cat
+            c.subcategory = sub
+            existing_tags = list(c.tags_json or [])
+            c.tags_json = list(dict.fromkeys([*rule_tags, *existing_tags]))[:12]
+
+        c.candidate_fingerprint = compute_candidate_fingerprint(
+            c.title, c.organizer, c.registration_url, c.deadline_at
+        )
+        MediaService(get_settings()).attach_source_media_to_candidates(db, src.id)
+        db.add(
+            ModerationEvent(
+                institution_id=actor.institution_id,
+                candidate_id=c.id,
+                actor_user_id=actor.id,
+                action="candidate_reevaluated",
+                previous_status=c.review_status,
+                new_status=c.review_status,
+            )
+        )
+        db.add(
+            AuditLog(
+                institution_id=actor.institution_id,
+                actor_user_id=actor.id,
+                action="candidate_reevaluated",
+                resource_type="announcement_candidate",
+                resource_id=str(c.id),
+                metadata_json={"category": c.category, "subcategory": c.subcategory},
+            )
+        )
+        db.commit()
+        return self.get_candidate(db, actor, c.id)
 
     def _load_candidate_media_items(self, db: Session, c: AnnouncementCandidate) -> list[CandidateMediaItem]:
         rows = db.execute(
@@ -1081,3 +1171,16 @@ def update_admin_announcement_media(
     db: Session = Depends(get_db),
 ) -> AdminAnnouncementMediaResponse:
     return _mod_service.update_announcement_media(db, actor, announcement_id, payload)
+
+
+@admin_moderation_router.post(
+    "/candidates/{candidate_id}/re-evaluate",
+    response_model=CandidateDetailResponse,
+    dependencies=[Depends(require_csrf)],
+)
+def re_evaluate_candidate(
+    candidate_id: uuid.UUID,
+    actor: User = Depends(require_roles("moderator", "admin")),
+    db: Session = Depends(get_db),
+) -> CandidateDetailResponse:
+    return _mod_service.re_evaluate_candidate(db, actor, candidate_id)

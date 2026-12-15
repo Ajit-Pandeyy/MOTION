@@ -302,6 +302,12 @@ export function rejectCandidate(id: string, reason?: string): Promise<ApiCandida
   });
 }
 
+export function reEvaluateCandidate(id: string): Promise<ApiCandidateDetail> {
+  return adminRequest<ApiCandidateDetail>(`/api/v1/admin/candidates/${id}/re-evaluate`, {
+    method: "POST",
+  });
+}
+
 export function fetchAdminAnnouncements(
   params: { publication_status?: string; category?: string; visibility?: string; q?: string; page?: number; page_size?: number },
   signal?: AbortSignal

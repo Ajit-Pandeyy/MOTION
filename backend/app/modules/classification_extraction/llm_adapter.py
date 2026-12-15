@@ -131,7 +131,7 @@ def classify_category_rule(text: str) -> tuple[AnnouncementCategory, str | None,
     lower = text.lower()
     tags: list[str] = []
 
-    # 1. Student Achievements MUST be checked before hackathons/internships
+    # 1. Student Achievements MUST be checked before hackathons/competitions/internships
     if any(
         k in lower
         for k in [
@@ -139,20 +139,61 @@ def classify_category_rule(text: str) -> tuple[AnnouncementCategory, str | None,
             "proudly congratulates",
             "congratulations",
             "secure 1st place",
+            "won 1st",
+            "won first",
+            "winner of",
+            "bagged",
+            "runner-up",
+            "runners-up",
+            "secured rank",
             "secured a paid",
             "qualifies for",
             "awarded",
         ]
     ):
-        sub = "internship_offer" if "intern" in lower else "competition_win"
+        sub = "internship_offer" if re.search(r"\bintern(ship|s)?\b", lower) else "competition_win"
         return "student_achievements", sub, ["achievement"]
 
-    # 2. Hackathons & Competitions (checked before Workshops & Events so hackathons aren't shadowed)
+    # 2. Hackathons & Competitions (checked before Workshops & Events so hackathons/competitions aren't shadowed)
+    if any(k in lower for k in ["hackathon", "makeathon", "24-hour", "36-hour"]):
+        return "hackathons_competitions", "hackathon", ["hackathon"]
+    if "ideathon" in lower:
+        return "hackathons_competitions", "ideathon", ["ideathon"]
+    if "datathon" in lower:
+        return "hackathons_competitions", "datathon", ["datathon", "competition"]
+    if (
+        "machine learning competition" in lower
+        or "ai challenge" in lower
+        or "ml challenge" in lower
+        or ("machine learning" in lower and "competition" in lower)
+    ):
+        ml_tags = ["machine-learning", "competition"]
+        if "artificial intelligence" in lower or " ai " in lower:
+            ml_tags.append("ai")
+        return "hackathons_competitions", "ml_competition", ml_tags
     if any(
         k in lower
-        for k in ["hackathon", "makeathon", "ideathon", "24-hour", "36-hour", "coding competition", "case study"]
+        for k in ["coding competition", "coding contest", "competitive programming", "programming contest"]
     ):
-        return "hackathons_competitions", "hackathon", ["hackathon"]
+        return "hackathons_competitions", "coding_competition", ["coding", "competition"]
+    if "case study" in lower:
+        return "hackathons_competitions", "case_study", ["case-study", "competition"]
+    has_sports = any(k in lower for k in ["cricket", "apl 5.0", "apl 5.o", "football", "basketball", "badminton"])
+    has_comp_intent = any(
+        k in lower
+        for k in [
+            "innovation challenge",
+            "technical competition",
+            "opportunity to participate",
+            "invitation to participate",
+        ]
+    )
+    if not has_sports and (
+        "innovation challenge" in lower
+        or "technical competition" in lower
+        or (("competition" in lower or "contest" in lower) and has_comp_intent)
+    ):
+        return "hackathons_competitions", "competition", ["competition"]
 
     # 3. Workshops & Events (expert talks, alumni interactions, post-event recaps, campus sports)
     if any(

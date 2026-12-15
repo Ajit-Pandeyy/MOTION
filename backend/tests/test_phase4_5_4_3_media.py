@@ -410,3 +410,106 @@ def test_media_backfill_and_sha256_dedup(
     )
     assert put_res.status_code == 200
     assert len(put_res.json()["selected"]) == 1
+
+
+def test_msg_null_mime_unsafe_filename_and_cid_inline_extraction() -> None:
+    poster = _make_png_bytes(773, 1280)
+    fake_att = SimpleNamespace(
+        data=poster,
+        longFilename="../../poster-imlc.png\x00",
+        shortFilename="poster.png\x00",
+        name="poster.png\x00",
+        mimetype="image/png\x00",
+        cid="<9f273585-9d22-4f43-8cd3-fe5ee2243606\x00>",
+    )
+    fake_svg = SimpleNamespace(
+        data=b"<svg/>",
+        longFilename="badge.svg\x00",
+        shortFilename="badge.svg",
+        name="badge.svg",
+        mimetype="image/svg+xml\x00",
+        cid=None,
+    )
+    fake_msg = SimpleNamespace(
+        subject="Opportunity to Participate in International Machine Learning Competition (IMLC) 2026",
+        sender="dean@abes.ac.in",
+        date="Mon, 14 Dec 2026 10:00:00 +0530",
+        messageId="<imlc-1@abes.ac.in>",
+        body="Opportunity to Participate in International Machine Learning Competition (IMLC) 2026.",
+        htmlBody='<img src="cid:9f273585-9d22-4f43-8cd3-fe5ee2243606">',
+        attachments=[fake_att, fake_svg],
+        close=lambda: None,
+    )
+    with patch("app.modules.ingestion_sync.email_parser.extract_msg.Message", return_value=fake_msg):
+        parsed = parse_msg_bytes("IMLC 2026.msg", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 32)
+    assert len(parsed.images) == 1
+    assert parsed.images[0].content_type == "image/png"
+    assert parsed.images[0].content_id == "9f273585-9d22-4f43-8cd3-fe5ee2243606"
+    assert parsed.images[0].data == poster
+
+
+def test_competition_classification_vs_achievements_and_reevaluate_endpoint(
+    media_env: tuple[TestClient, sessionmaker, Settings, dict[str, str]],
+) -> None:
+    from app.modules.classification_extraction.llm_adapter import classify_category_rule
+
+    cat, sub, tags = classify_category_rule(
+        "Opportunity to Participate in International Machine Learning Competition (IMLC) 2026\n"
+        "Students are invited to participate in the International Machine Learning Competition."
+    )
+    assert cat == "hackathons_competitions"
+    assert sub == "ml_competition"
+    assert "machine-learning" in tags
+    assert "competition" in tags
+
+    assert classify_category_rule("ABES Datathon 2026: Register now")[0] == "hackathons_competitions"
+    assert classify_category_rule("National Competitive Programming Contest")[0] == "hackathons_competitions"
+    assert classify_category_rule("AI Innovation Challenge 2026")[0] == "hackathons_competitions"
+
+    # Student achievement reporting a competition win must stay in student_achievements
+    ach_cat, ach_sub, _ = classify_category_rule(
+        "Congratulations! Our B.Tech team won 1st prize in the International Machine Learning Competition 2026."
+    )
+    assert ach_cat == "student_achievements"
+    assert ach_sub == "competition_win"
+
+    # Test re-evaluating a pending candidate that had legacy 'miscellaneous' + missing CandidateMedia
+    client, SessionLocal, settings, ids = media_env
+    poster = _make_png_bytes(773, 1280)
+    eml = _build_eml_with_media(
+        subject="Opportunity to Participate in International Machine Learning Competition (IMLC) 2026",
+        sender="Events <events@abes.ac.in>",
+        body="Students are invited to participate in IMLC 2026.",
+        images=[("image.png", "image/png", poster, "cid-imlc")],
+    )
+    admin_headers = _as(client, settings, ids["admin"], ids["abes_inst"])
+    res = client.post(
+        "/api/v1/admin/imports",
+        files=[("files", ("imlc.eml", eml, "message/rfc822"))],
+        headers=admin_headers,
+    )
+    assert res.status_code == 202
+    with SessionLocal() as db:
+        src = db.scalar(select(SourceMessage))
+        assert src is not None
+        IntelligencePipelineService(MockLLMAdapter()).process_source_message(db, src.id)
+        cand = db.scalar(select(AnnouncementCandidate).where(AnnouncementCandidate.source_message_id == src.id))
+        assert cand is not None
+        # Simulate stale-worker bug: legacy 'miscellaneous' category and missing CandidateMedia links
+        cand.category = "miscellaneous"
+        cand.subcategory = None
+        cand.tags_json = []
+        for cm in db.scalars(select(CandidateMedia).where(CandidateMedia.candidate_id == cand.id)).all():
+            db.delete(cm)
+        db.commit()
+        cand_id = str(cand.id)
+
+    reeval_res = client.post(f"/api/v1/admin/candidates/{cand_id}/re-evaluate", headers=admin_headers)
+    assert reeval_res.status_code == 200, reeval_res.text
+    body = reeval_res.json()
+    assert body["category"] == "hackathons_competitions"
+    assert body["subcategory"] == "ml_competition"
+    assert body["review_status"] == "pending"
+    assert len(body["media"]) == 1
+    assert body["media"][0]["is_selected"] is False
+

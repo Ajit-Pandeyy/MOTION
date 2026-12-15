@@ -3,6 +3,7 @@ import {
   fetchAdminCandidateDetail,
   fetchAdminCandidates,
   publishCandidate,
+  reEvaluateCandidate,
   rejectCandidate,
   type ApiCandidateDetail,
   type ApiCandidateSummary,
@@ -138,6 +139,34 @@ export function AdminModerationPage() {
       load();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to reject candidate.");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleReEvaluate = async () => {
+    if (!detail) return;
+    setActionBusy(true);
+    setActionError(null);
+    try {
+      const d = await reEvaluateCandidate(detail.id);
+      setDetail(d);
+      setTitle(d.title);
+      setDescription(d.description ?? "");
+      setOrganizer(d.organizer ?? "");
+      setCategory(d.category);
+      setSubcategory(d.subcategory ?? "");
+      setRegistrationUrl(d.registration_url ?? "");
+      setStartAt(toDateTimeLocal(d.start_at));
+      setEndAt(toDateTimeLocal(d.end_at));
+      setDeadlineAt(toDateTimeLocal(d.deadline_at));
+      setEligibilityText(d.eligibility_text ?? "");
+      setBranchesText(d.branches.join(", "));
+      setSelectedMediaIds(d.media.filter((m) => m.is_selected).map((m) => m.media_asset_id));
+      setPrimaryMediaId(d.media.find((m) => m.is_primary)?.media_asset_id ?? null);
+      load();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to re-evaluate candidate.");
     } finally {
       setActionBusy(false);
     }
@@ -401,6 +430,14 @@ export function AdminModerationPage() {
 
             {detail.review_status === "pending" && (
               <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-[var(--color-border-subtle)] pt-4">
+                <button
+                  type="button"
+                  disabled={actionBusy}
+                  onClick={() => void handleReEvaluate()}
+                  className="mr-auto rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)]"
+                >
+                  Re-evaluate
+                </button>
                 <button
                   type="button"
                   disabled={actionBusy}
