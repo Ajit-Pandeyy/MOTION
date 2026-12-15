@@ -3,6 +3,7 @@ import { RefreshCw, UploadCloud } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   disconnectMailConnection,
+  enrichImportMedia,
   fetchGraphStatus,
   fetchImportBatch,
   fetchImportBatches,
@@ -13,6 +14,7 @@ import {
   type ApiGraphConfigStatus,
   type ApiImportBatch,
   type ApiMailConnectionSummary,
+  type ApiMediaEnrichResponse,
 } from "../../api/admin";
 
 export function AdminSourcesPage() {
@@ -30,6 +32,12 @@ export function AdminSourcesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyConnId, setBusyConnId] = useState<string | null>(null);
+
+  const enrichInputRef = useRef<HTMLInputElement | null>(null);
+  const [enrichFiles, setEnrichFiles] = useState<File[]>([]);
+  const [enriching, setEnriching] = useState(false);
+  const [enrichError, setEnrichError] = useState<string | null>(null);
+  const [enrichResult, setEnrichResult] = useState<ApiMediaEnrichResponse | null>(null);
 
   const loadAll = useCallback(() => {
     const controller = new AbortController();
@@ -267,6 +275,71 @@ export function AdminSourcesPage() {
             ))}
           </div>
         )}
+      </section>
+
+      {/* Section B2: Media Backfill for Existing Sources */}
+      <section className="rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5">
+        <h3 className="font-display text-sm font-semibold">Media Backfill (Enrich Existing Emails)</h3>
+        <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+          Re-upload previously imported .msg or .eml files to extract posters for existing records without creating duplicate announcements.
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <input
+            ref={enrichInputRef}
+            type="file"
+            multiple
+            accept=".eml,.msg"
+            aria-label="Select .eml or .msg files for media backfill"
+            onChange={(e) => {
+              setEnrichError(null);
+              setEnrichFiles(e.target.files ? Array.from(e.target.files) : []);
+            }}
+            className="text-xs text-[var(--color-text-secondary)] file:mr-3 file:rounded-[var(--radius-md)] file:border file:border-[var(--color-border-subtle)] file:bg-[var(--color-bg-canvas)] file:px-3 file:py-1.5 file:text-xs file:font-medium"
+          />
+          <button
+            type="button"
+            disabled={enriching || enrichFiles.length === 0}
+            onClick={async () => {
+              setEnriching(true);
+              setEnrichError(null);
+              try {
+                const res = await enrichImportMedia(enrichFiles);
+                setEnrichResult(res);
+                setEnrichFiles([]);
+                if (enrichInputRef.current) enrichInputRef.current.value = "";
+              } catch (err) {
+                setEnrichError(err instanceof Error ? err.message : "Media enrichment failed.");
+              } finally {
+                setEnriching(false);
+              }
+            }}
+            className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-3.5 py-1.5 text-xs font-medium hover:bg-[var(--color-bg-subtle)] disabled:opacity-50"
+          >
+            {enriching ? "Enriching..." : "Extract Media for Existing Records"}
+          </button>
+        </div>
+
+        {enrichError ? (
+          <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+            {enrichError}
+          </p>
+        ) : null}
+
+        {enrichResult ? (
+          <div className="mt-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] p-3 text-xs">
+            <p className="font-medium">
+              Enriched {enrichResult.enriched_count} of {enrichResult.submitted_count} files.
+            </p>
+            <ul className="mt-1.5 space-y-1 text-[11px] text-[var(--color-text-secondary)]">
+              {enrichResult.results.map((r, i) => (
+                <li key={`${r.filename}-${i}`}>
+                  {r.filename}: {r.status} ({r.images_added} image{r.images_added === 1 ? "" : "s"}){r.detail ? ` — ${r.detail}` : ""}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </section>
 
       {/* Section C: Import History */}

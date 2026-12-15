@@ -12,6 +12,16 @@ import extract_msg
 _OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _ZIP_MAGIC = b"PK\x03\x04"
 _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_ELIGIBLE_IMAGE_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
+_ELIGIBLE_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+@dataclass(frozen=True)
+class EmailImageAttachment:
+    filename: str | None
+    content_type: str | None
+    content_id: str | None
+    data: bytes
 
 
 @dataclass(frozen=True)
@@ -23,6 +33,26 @@ class ParsedEmailMessage:
     received_at: datetime
     internet_message_id: str | None
     body_text: str
+    images: tuple[EmailImageAttachment, ...] = ()
+
+
+def _is_eligible_image_candidate(content_type: str | None, filename: str | None) -> bool:
+    ctype = (content_type or "").split(";")[0].strip().lower()
+    if ctype in _ELIGIBLE_IMAGE_TYPES:
+        return True
+    if ctype and ctype != "application/octet-stream":
+        return False
+    if filename:
+        ext = os.path.splitext(filename.replace("\x00", "").strip().lower())[1]
+        return ext in _ELIGIBLE_IMAGE_EXTS
+    return False
+
+
+def _clean_cid(raw_cid: str | None) -> str | None:
+    if not raw_cid:
+        return None
+    cleaned = raw_cid.replace("\x00", "").strip().strip("<>").strip()
+    return cleaned[:255] or None
 
 
 def sanitize_filename(filename: str) -> str:
@@ -68,21 +98,34 @@ def parse_eml_bytes(filename: str, raw_bytes: bytes) -> ParsedEmailMessage:
 
     plain_parts: list[str] = []
     html_parts: list[str] = []
+    images: list[EmailImageAttachment] = []
     if msg.is_multipart():
         for part in msg.walk():
-            if part.get_content_disposition() == "attachment":
+            if part.is_multipart():
                 continue
             ctype = part.get_content_type()
-            if ctype not in ("text/plain", "text/html"):
-                continue
-            try:
-                content = part.get_content()
-            except Exception:
+            disp = part.get_content_disposition()
+            part_filename = _clean_text(part.get_filename()) or None
+            if disp != "attachment" and ctype in ("text/plain", "text/html"):
+                try:
+                    content = part.get_content()
+                except Exception:
+                    payload = part.get_payload(decode=True)
+                    content = payload.decode("utf-8", errors="replace") if isinstance(payload, bytes) else ""
+                cleaned = _clean_text(str(content))
+                if cleaned:
+                    (plain_parts if ctype == "text/plain" else html_parts).append(cleaned)
+            elif _is_eligible_image_candidate(ctype, part_filename):
                 payload = part.get_payload(decode=True)
-                content = payload.decode("utf-8", errors="replace") if isinstance(payload, bytes) else ""
-            cleaned = _clean_text(str(content))
-            if cleaned:
-                (plain_parts if ctype == "text/plain" else html_parts).append(cleaned)
+                if isinstance(payload, (bytes, bytearray)) and payload:
+                    images.append(
+                        EmailImageAttachment(
+                            filename=part_filename,
+                            content_type=ctype,
+                            content_id=_clean_cid(str(part.get("Content-ID") or "")) or None,
+                            data=bytes(payload),
+                        )
+                    )
     else:
         ctype = msg.get_content_type()
         if ctype in ("text/plain", "text/html"):
@@ -107,6 +150,7 @@ def parse_eml_bytes(filename: str, raw_bytes: bytes) -> ParsedEmailMessage:
         received_at=received_at,
         internet_message_id=internet_id,
         body_text=body,
+        images=tuple(images),
     )
 
 
@@ -131,6 +175,26 @@ def parse_msg_bytes(filename: str, raw_bytes: bytes) -> ParsedEmailMessage:
         if not subject and not body:
             raise ValueError("Parsed .msg message contains neither subject nor body.")
 
+        images: list[EmailImageAttachment] = []
+        for att in getattr(msg, "attachments", None) or []:
+            data = getattr(att, "data", None)
+            if not isinstance(data, (bytes, bytearray)) or not data:
+                continue
+            raw_name = _clean_text(
+                getattr(att, "longFilename", None) or getattr(att, "shortFilename", None) or getattr(att, "name", None)
+            ) or None
+            mime = _clean_text(getattr(att, "mimetype", None)) or None
+            if not _is_eligible_image_candidate(mime, raw_name):
+                continue
+            images.append(
+                EmailImageAttachment(
+                    filename=raw_name,
+                    content_type=mime,
+                    content_id=_clean_cid(getattr(att, "cid", None)),
+                    data=bytes(data),
+                )
+            )
+
         return ParsedEmailMessage(
             filename=sanitize_filename(filename),
             sender_email=sender_email,
@@ -139,6 +203,7 @@ def parse_msg_bytes(filename: str, raw_bytes: bytes) -> ParsedEmailMessage:
             received_at=received_at,
             internet_message_id=internet_id,
             body_text=body,
+            images=tuple(images),
         )
     finally:
         msg.close()

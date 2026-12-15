@@ -15,13 +15,15 @@ from app.modules.announcements_moderation.models import (
     AnnouncementSource,
     ModerationEvent,
 )
-from app.modules.announcements_moderation.schemas import PaginationMeta
+from app.modules.announcements_moderation.schemas import AnnouncementMediaItem, PaginationMeta
+from app.modules.announcements_moderation.service import load_announcement_media_map
 from app.modules.authentication.dependencies import require_csrf, require_roles
 from app.modules.background_jobs.models import AuditLog
 from app.modules.classification_extraction.models import AnnouncementCandidate
 from app.modules.classification_extraction.schemas import AnnouncementCategory, EventMode
 from app.modules.deduplication.service import compute_candidate_fingerprint, find_matching_announcement
 from app.modules.ingestion_sync.models import SourceMessage
+from app.modules.media.models import AnnouncementMedia, CandidateMedia, MediaAsset, SourceMessageMedia
 from app.modules.users_institutions.models import User
 
 VisibilityOption = Literal["PUBLIC", "COHORT", "PERSONAL"]
@@ -61,8 +63,34 @@ class CandidateSummaryResponse(BaseModel):
     created_at: datetime
 
 
+class CandidateMediaItem(BaseModel):
+    media_asset_id: str
+    url: str
+    original_filename: str | None
+    content_type: str
+    width: int | None
+    height: int | None
+    is_likely_non_content: bool
+    is_selected: bool
+    is_primary: bool
+    display_order: int
+
+
+class UpdateMediaSelectionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    selected_media_ids: list[str]
+    primary_media_id: str | None = None
+
+
+class AdminAnnouncementMediaResponse(BaseModel):
+    selected: list[AnnouncementMediaItem]
+    available: list[CandidateMediaItem]
+
+
 class CandidateDetailResponse(CandidateSummaryResponse):
     source: SafeSourceProvenance | None = None
+    media: list[CandidateMediaItem] = []
 
 
 class CandidateListResponse(BaseModel):
@@ -95,6 +123,8 @@ class CandidateUpdateRequest(BaseModel):
 class PublishCandidateRequest(CandidateUpdateRequest):
     visibility: VisibilityOption = "PUBLIC"
     reason: str | None = Field(default=None, max_length=500)
+    selected_media_ids: list[str] | None = None
+    primary_media_id: str | None = None
 
 
 class RejectCandidateRequest(BaseModel):
@@ -132,6 +162,7 @@ class AdminAnnouncementResponse(BaseModel):
     published_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    media: list[AnnouncementMediaItem] = []
 
 
 class AdminAnnouncementListResponse(BaseModel):
@@ -180,7 +211,10 @@ def _to_candidate_summary(c: AnnouncementCandidate) -> CandidateSummaryResponse:
     )
 
 
-def _to_admin_announcement(a: Announcement) -> AdminAnnouncementResponse:
+def _to_admin_announcement(
+    a: Announcement,
+    media: list[AnnouncementMediaItem] | None = None,
+) -> AdminAnnouncementResponse:
     return AdminAnnouncementResponse(
         id=str(a.id),
         title=a.title,
@@ -205,6 +239,7 @@ def _to_admin_announcement(a: Announcement) -> AdminAnnouncementResponse:
         published_at=a.published_at,
         created_at=a.created_at,
         updated_at=a.updated_at,
+        media=media if media is not None else [],
     )
 
 
@@ -291,7 +326,75 @@ class AdminModerationService:
                 source_type="microsoft_graph" if src.mail_connection_id else "manual_import",
             )
         base = _to_candidate_summary(c)
-        return CandidateDetailResponse(**base.model_dump(), source=safe_src)
+        media_items = self._load_candidate_media_items(db, c)
+        return CandidateDetailResponse(**base.model_dump(), source=safe_src, media=media_items)
+
+    def _load_candidate_media_items(self, db: Session, c: AnnouncementCandidate) -> list[CandidateMediaItem]:
+        rows = db.execute(
+            select(CandidateMedia, MediaAsset)
+            .join(MediaAsset, CandidateMedia.media_asset_id == MediaAsset.id)
+            .where(CandidateMedia.candidate_id == c.id)
+            .order_by(CandidateMedia.display_order.asc(), CandidateMedia.created_at.asc())
+        ).all()
+        if not rows:
+            return []
+        src_media = db.execute(
+            select(SourceMessageMedia).where(SourceMessageMedia.source_message_id == c.source_message_id)
+        ).scalars().all()
+        name_by_asset = {sm.media_asset_id: sm.original_filename for sm in src_media}
+        return [
+            CandidateMediaItem(
+                media_asset_id=str(asset.id),
+                url=f"/api/v1/media/{asset.id}",
+                original_filename=name_by_asset.get(asset.id),
+                content_type=asset.content_type,
+                width=asset.width,
+                height=asset.height,
+                is_likely_non_content=asset.is_likely_non_content,
+                is_selected=cm.is_selected,
+                is_primary=cm.is_primary,
+                display_order=cm.display_order,
+            )
+            for cm, asset in rows
+        ]
+
+    def _apply_candidate_media_selection(
+        self,
+        db: Session,
+        c: AnnouncementCandidate,
+        selected_media_ids: list[str],
+        primary_media_id: str | None,
+    ) -> list[CandidateMediaItem]:
+        rows = db.execute(
+            select(CandidateMedia).where(CandidateMedia.candidate_id == c.id)
+        ).scalars().all()
+        selected_set = set(selected_media_ids)
+        primary_id = primary_media_id if primary_media_id in selected_set else None
+        if primary_id is None and selected_media_ids:
+            for mid in selected_media_ids:
+                if any(str(r.media_asset_id) == mid for r in rows):
+                    primary_id = mid
+                    break
+        for r in rows:
+            mid = str(r.media_asset_id)
+            r.is_selected = mid in selected_set
+            r.is_primary = r.is_selected and (mid == primary_id)
+        db.flush()
+        return self._load_candidate_media_items(db, c)
+
+    def update_candidate_media(
+        self,
+        db: Session,
+        actor: User,
+        candidate_id: uuid.UUID,
+        payload: UpdateMediaSelectionRequest,
+    ) -> list[CandidateMediaItem]:
+        c = self._get_candidate(db, actor, candidate_id)
+        items = self._apply_candidate_media_selection(
+            db, c, payload.selected_media_ids, payload.primary_media_id
+        )
+        db.commit()
+        return items
 
     def update_candidate(
         self,
@@ -425,6 +528,41 @@ class AdminModerationService:
                 )
             )
 
+        if payload.selected_media_ids is not None or payload.primary_media_id is not None:
+            self._apply_candidate_media_selection(
+                db,
+                c,
+                payload.selected_media_ids if payload.selected_media_ids is not None else [],
+                payload.primary_media_id,
+            )
+
+        selected_cm_rows = db.execute(
+            select(CandidateMedia)
+            .where(
+                CandidateMedia.candidate_id == c.id,
+                CandidateMedia.is_selected.is_(True),
+            )
+            .order_by(CandidateMedia.is_primary.desc(), CandidateMedia.display_order.asc())
+        ).scalars().all()
+        for idx, cm in enumerate(selected_cm_rows):
+            existing_am = db.scalar(
+                select(AnnouncementMedia).where(
+                    AnnouncementMedia.announcement_id == ann.id,
+                    AnnouncementMedia.media_asset_id == cm.media_asset_id,
+                )
+            )
+            if existing_am is None:
+                db.add(
+                    AnnouncementMedia(
+                        announcement_id=ann.id,
+                        media_asset_id=cm.media_asset_id,
+                        is_primary=cm.is_primary,
+                        display_order=idx,
+                        moderation_status="approved",
+                        approved_by_user_id=actor.id,
+                    )
+                )
+
         db.add(
             ModerationEvent(
                 institution_id=actor.institution_id,
@@ -454,7 +592,8 @@ class AdminModerationService:
         )
         db.commit()
         db.refresh(ann)
-        return _to_admin_announcement(ann)
+        media_map = load_announcement_media_map(db, [ann.id])
+        return _to_admin_announcement(ann, media_map.get(ann.id))
 
     def reject_candidate(
         self,
@@ -521,10 +660,135 @@ class AdminModerationService:
         stmt = stmt.order_by(Announcement.created_at.desc())
         rows = list(db.scalars(stmt).all())
         page_rows, meta = _paginate(rows, page, page_size)
+        media_map = load_announcement_media_map(db, [a.id for a in page_rows])
         return AdminAnnouncementListResponse(
-            items=[_to_admin_announcement(a) for a in page_rows],
+            items=[_to_admin_announcement(a, media_map.get(a.id)) for a in page_rows],
             pagination=meta,
         )
+
+    def get_announcement_media(
+        self,
+        db: Session,
+        actor: User,
+        announcement_id: uuid.UUID,
+    ) -> AdminAnnouncementMediaResponse:
+        ann = db.get(Announcement, announcement_id)
+        if ann is None or ann.institution_id != actor.institution_id:
+            raise NotFoundError("Announcement not found.")
+        selected = load_announcement_media_map(db, [ann.id]).get(ann.id, [])
+        selected_by_asset = {item.media_asset_id: item for item in selected}
+
+        source_ids = list(
+            db.scalars(
+                select(AnnouncementSource.source_message_id).where(
+                    AnnouncementSource.announcement_id == ann.id
+                )
+            ).all()
+        )
+        available: list[CandidateMediaItem] = []
+        seen_assets: set[uuid.UUID] = set()
+        if source_ids:
+            sm_rows = db.execute(
+                select(SourceMessageMedia, MediaAsset)
+                .join(MediaAsset, SourceMessageMedia.media_asset_id == MediaAsset.id)
+                .where(SourceMessageMedia.source_message_id.in_(source_ids))
+                .order_by(SourceMessageMedia.display_order.asc(), SourceMessageMedia.created_at.asc())
+            ).all()
+            for idx, (sm, asset) in enumerate(sm_rows):
+                if asset.id in seen_assets:
+                    continue
+                seen_assets.add(asset.id)
+                sel = selected_by_asset.get(str(asset.id))
+                available.append(
+                    CandidateMediaItem(
+                        media_asset_id=str(asset.id),
+                        url=f"/api/v1/media/{asset.id}",
+                        original_filename=sm.original_filename,
+                        content_type=asset.content_type,
+                        width=asset.width,
+                        height=asset.height,
+                        is_likely_non_content=asset.is_likely_non_content,
+                        is_selected=sel is not None,
+                        is_primary=sel.is_primary if sel is not None else False,
+                        display_order=sel.display_order if sel is not None else idx,
+                    )
+                )
+        return AdminAnnouncementMediaResponse(selected=selected, available=available)
+
+    def update_announcement_media(
+        self,
+        db: Session,
+        actor: User,
+        announcement_id: uuid.UUID,
+        payload: UpdateMediaSelectionRequest,
+    ) -> AdminAnnouncementMediaResponse:
+        ann = db.get(Announcement, announcement_id)
+        if ann is None or ann.institution_id != actor.institution_id:
+            raise NotFoundError("Announcement not found.")
+
+        source_ids = list(
+            db.scalars(
+                select(AnnouncementSource.source_message_id).where(
+                    AnnouncementSource.announcement_id == ann.id
+                )
+            ).all()
+        )
+        allowed_asset_ids: set[str] = set()
+        if source_ids:
+            for mid in db.scalars(
+                select(SourceMessageMedia.media_asset_id).where(
+                    SourceMessageMedia.source_message_id.in_(source_ids)
+                )
+            ).all():
+                allowed_asset_ids.add(str(mid))
+        existing_rows = db.execute(
+            select(AnnouncementMedia).where(AnnouncementMedia.announcement_id == ann.id)
+        ).scalars().all()
+        for am in existing_rows:
+            allowed_asset_ids.add(str(am.media_asset_id))
+
+        ordered_selected = [mid for mid in payload.selected_media_ids if mid in allowed_asset_ids]
+        primary_id = payload.primary_media_id if payload.primary_media_id in ordered_selected else None
+        if primary_id is None and ordered_selected:
+            primary_id = ordered_selected[0]
+
+        existing_by_asset = {str(am.media_asset_id): am for am in existing_rows}
+        selected_set = set(ordered_selected)
+        for mid, am in existing_by_asset.items():
+            if mid not in selected_set:
+                db.delete(am)
+
+        for idx, mid in enumerate(ordered_selected):
+            am = existing_by_asset.get(mid)
+            if am is None:
+                db.add(
+                    AnnouncementMedia(
+                        announcement_id=ann.id,
+                        media_asset_id=uuid.UUID(mid),
+                        is_primary=(mid == primary_id),
+                        display_order=idx,
+                        moderation_status="approved",
+                        approved_by_user_id=actor.id,
+                    )
+                )
+            else:
+                am.is_primary = mid == primary_id
+                am.display_order = idx
+                am.moderation_status = "approved"
+                am.approved_by_user_id = actor.id
+
+        db.add(
+            AuditLog(
+                institution_id=actor.institution_id,
+                actor_user_id=actor.id,
+                action="announcement_media_updated",
+                resource_type="announcement",
+                resource_id=str(ann.id),
+                metadata_json={"selected_count": len(ordered_selected), "primary_media_id": primary_id},
+            )
+        )
+        db.commit()
+        return self.get_announcement_media(db, actor, announcement_id)
 
     def update_announcement(
         self,
@@ -612,7 +876,8 @@ class AdminModerationService:
         )
         db.commit()
         db.refresh(ann)
-        return _to_admin_announcement(ann)
+        media_map = load_announcement_media_map(db, [ann.id])
+        return _to_admin_announcement(ann, media_map.get(ann.id))
 
     def unpublish_announcement(
         self,
@@ -653,7 +918,8 @@ class AdminModerationService:
         )
         db.commit()
         db.refresh(ann)
-        return _to_admin_announcement(ann)
+        media_map = load_announcement_media_map(db, [ann.id])
+        return _to_admin_announcement(ann, media_map.get(ann.id))
 
 
 admin_moderation_router = APIRouter(prefix="/admin", tags=["admin-moderation"])
@@ -775,3 +1041,43 @@ def unpublish_admin_announcement(
     db: Session = Depends(get_db),
 ) -> AdminAnnouncementResponse:
     return _mod_service.unpublish_announcement(db, actor, announcement_id, payload.reason if payload else None)
+
+
+@admin_moderation_router.put(
+    "/candidates/{candidate_id}/media",
+    response_model=list[CandidateMediaItem],
+    dependencies=[Depends(require_csrf)],
+)
+def update_candidate_media(
+    candidate_id: uuid.UUID,
+    payload: UpdateMediaSelectionRequest,
+    actor: User = Depends(require_roles("moderator", "admin")),
+    db: Session = Depends(get_db),
+) -> list[CandidateMediaItem]:
+    return _mod_service.update_candidate_media(db, actor, candidate_id, payload)
+
+
+@admin_moderation_router.get(
+    "/announcements/{announcement_id}/media",
+    response_model=AdminAnnouncementMediaResponse,
+)
+def get_admin_announcement_media(
+    announcement_id: uuid.UUID,
+    actor: User = Depends(require_roles("moderator", "admin")),
+    db: Session = Depends(get_db),
+) -> AdminAnnouncementMediaResponse:
+    return _mod_service.get_announcement_media(db, actor, announcement_id)
+
+
+@admin_moderation_router.put(
+    "/announcements/{announcement_id}/media",
+    response_model=AdminAnnouncementMediaResponse,
+    dependencies=[Depends(require_csrf)],
+)
+def update_admin_announcement_media(
+    announcement_id: uuid.UUID,
+    payload: UpdateMediaSelectionRequest,
+    actor: User = Depends(require_roles("moderator", "admin")),
+    db: Session = Depends(get_db),
+) -> AdminAnnouncementMediaResponse:
+    return _mod_service.update_announcement_media(db, actor, announcement_id, payload)

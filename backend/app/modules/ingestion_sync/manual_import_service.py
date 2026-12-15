@@ -12,6 +12,7 @@ from app.modules.background_jobs.queue import enqueue_job
 from app.modules.classification_extraction.models import AnnouncementCandidate, ExtractionRun
 from app.modules.ingestion_sync.email_parser import parse_email_upload, sanitize_filename
 from app.modules.ingestion_sync.models import ImportBatch, SourceMessage
+from app.modules.media.service import MediaService, RawImageAttachment
 from app.modules.users_institutions.models import User
 
 
@@ -124,6 +125,25 @@ class ManualImportService:
             )
             db.add(src)
             db.flush()
+
+            if parsed.images:
+                try:
+                    MediaService(self._settings).ingest_source_media(
+                        db,
+                        src,
+                        [
+                            RawImageAttachment(
+                                filename=img.filename,
+                                content_type=img.content_type,
+                                content_id=img.content_id,
+                                data=img.data,
+                            )
+                            for img in parsed.images
+                        ],
+                        ingestion_source_type="manual_import",
+                    )
+                except Exception:
+                    pass
 
             enqueue_job(
                 db,

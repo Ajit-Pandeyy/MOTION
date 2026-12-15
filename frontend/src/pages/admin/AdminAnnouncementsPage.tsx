@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  fetchAdminAnnouncementMedia,
   fetchAdminAnnouncements,
   unpublishAdminAnnouncement,
+  updateAdminAnnouncementMedia,
   type ApiAdminAnnouncement,
+  type ApiCandidateMediaItem,
 } from "../../api/admin";
+import { MediaPickerSection } from "../../components/admin/MediaPickerSection";
 import { CATEGORY_META, type AnnouncementCategorySlug } from "../../types/announcement";
 
 export function AdminAnnouncementsPage() {
@@ -15,6 +19,13 @@ export function AdminAnnouncementsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [mediaTarget, setMediaTarget] = useState<ApiAdminAnnouncement | null>(null);
+  const [mediaAvailable, setMediaAvailable] = useState<ApiCandidateMediaItem[]>([]);
+  const [mediaSelectedIds, setMediaSelectedIds] = useState<string[]>([]);
+  const [mediaPrimaryId, setMediaPrimaryId] = useState<string | null>(null);
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const [mediaSaving, setMediaSaving] = useState(false);
 
   const load = useCallback(() => {
     const controller = new AbortController();
@@ -54,6 +65,36 @@ export function AdminAnnouncementsPage() {
       setError(err instanceof Error ? err.message : "Failed to unpublish.");
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const openMediaManager = async (a: ApiAdminAnnouncement) => {
+    setMediaTarget(a);
+    setMediaLoading(true);
+    try {
+      const res = await fetchAdminAnnouncementMedia(a.id);
+      setMediaAvailable(res.available);
+      setMediaSelectedIds(res.selected.map((m) => m.media_asset_id));
+      setMediaPrimaryId(res.selected.find((m) => m.is_primary)?.media_asset_id ?? null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load announcement media.");
+      setMediaTarget(null);
+    } finally {
+      setMediaLoading(false);
+    }
+  };
+
+  const saveAnnouncementMedia = async () => {
+    if (!mediaTarget) return;
+    setMediaSaving(true);
+    try {
+      await updateAdminAnnouncementMedia(mediaTarget.id, mediaSelectedIds, mediaPrimaryId);
+      setMediaTarget(null);
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save media selection.");
+    } finally {
+      setMediaSaving(false);
     }
   };
 
@@ -145,18 +186,27 @@ export function AdminAnnouncementsPage() {
                   <td className="px-4 py-3">{a.visibility}</td>
                   <td className="px-4 py-3">{a.publication_status}</td>
                   <td className="px-4 py-3 text-right">
-                    {a.publication_status === "published" ? (
+                    <div className="inline-flex items-center gap-2">
                       <button
                         type="button"
-                        disabled={busyId === a.id}
-                        onClick={() => void handleUnpublish(a.id)}
-                        className="rounded-[var(--radius-md)] border border-red-500/40 px-3 py-1 text-xs font-medium text-red-600 dark:text-red-400"
+                        onClick={() => void openMediaManager(a)}
+                        className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)]"
                       >
-                        Unpublish
+                        Media ({a.media?.length ?? 0})
                       </button>
-                    ) : (
-                      <span className="text-[11px] text-[var(--color-text-muted)]">Unpublished</span>
-                    )}
+                      {a.publication_status === "published" ? (
+                        <button
+                          type="button"
+                          disabled={busyId === a.id}
+                          onClick={() => void handleUnpublish(a.id)}
+                          className="rounded-[var(--radius-md)] border border-red-500/40 px-3 py-1 text-xs font-medium text-red-600 dark:text-red-400"
+                        >
+                          Unpublish
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-[var(--color-text-muted)]">Unpublished</span>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -164,6 +214,63 @@ export function AdminAnnouncementsPage() {
           </table>
         </div>
       )}
+
+      {mediaTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Manage announcement media"
+        >
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-6 shadow-[var(--shadow-elevated)]">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-bold">Manage Announcement Media</h3>
+                <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{mediaTarget.title}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMediaTarget(null)}
+                className="rounded border border-[var(--color-border-subtle)] px-2.5 py-1 text-xs"
+              >
+                Close
+              </button>
+            </div>
+
+            {mediaLoading ? (
+              <p className="mt-4 text-xs text-[var(--color-text-secondary)]">Loading extracted media...</p>
+            ) : (
+              <MediaPickerSection
+                items={mediaAvailable}
+                selectedIds={mediaSelectedIds}
+                primaryId={mediaPrimaryId}
+                onChange={(sel, pri) => {
+                  setMediaSelectedIds(sel);
+                  setMediaPrimaryId(pri);
+                }}
+              />
+            )}
+
+            <div className="mt-5 flex justify-end gap-2 border-t border-[var(--color-border-subtle)] pt-4">
+              <button
+                type="button"
+                onClick={() => setMediaTarget(null)}
+                className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] px-3 py-1.5 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={mediaLoading || mediaSaving}
+                onClick={() => void saveAnnouncementMedia()}
+                className="rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--color-bg-canvas)] disabled:opacity-50"
+              >
+                {mediaSaving ? "Saving..." : "Save Media"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

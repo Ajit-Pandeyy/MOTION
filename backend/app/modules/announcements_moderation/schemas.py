@@ -12,6 +12,19 @@ class PaginationMeta(BaseModel):
     has_prev: bool
 
 
+class AnnouncementMediaItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    media_asset_id: str
+    url: str
+    content_type: str
+    width: int | None
+    height: int | None
+    is_primary: bool
+    display_order: int
+
+
 class AnnouncementSummaryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -35,6 +48,7 @@ class AnnouncementSummaryResponse(BaseModel):
     tags: list[str]
     visibility: str
     published_at: datetime | None
+    media: list[AnnouncementMediaItem] = []
 
 
 class AnnouncementDetailResponse(AnnouncementSummaryResponse):

@@ -5,7 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
 from app.modules.announcements_moderation.models import Announcement
-from app.modules.announcements_moderation.service import _is_visible_in_shared_feed, _to_summary
+from app.modules.announcements_moderation.service import (
+    _is_visible_in_shared_feed,
+    _to_summary,
+    load_announcement_media_map,
+)
 from app.modules.bookmarks_personalization.models import Bookmark
 from app.modules.bookmarks_personalization.schemas import BookmarkItemResponse, BookmarkListResponse
 from app.modules.users_institutions.models import User, UserProfile
@@ -33,17 +37,16 @@ class BookmarkService:
             .order_by(Bookmark.created_at.desc())
         ).all()
 
-        items: list[BookmarkItemResponse] = []
-        for bm, ann in rows:
-            if not self._can_user_access_announcement(db, current_user, ann):
-                continue
-            items.append(
-                BookmarkItemResponse(
-                    announcement_id=str(bm.announcement_id),
-                    created_at=bm.created_at,
-                    announcement=_to_summary(ann),
-                )
+        visible_rows = [(bm, ann) for bm, ann in rows if self._can_user_access_announcement(db, current_user, ann)]
+        media_map = load_announcement_media_map(db, [ann.id for _, ann in visible_rows])
+        items: list[BookmarkItemResponse] = [
+            BookmarkItemResponse(
+                announcement_id=str(bm.announcement_id),
+                created_at=bm.created_at,
+                announcement=_to_summary(ann, media_map.get(ann.id)),
             )
+            for bm, ann in visible_rows
+        ]
         return BookmarkListResponse(items=items, total=len(items))
 
     def add_bookmark(
@@ -68,10 +71,11 @@ class BookmarkService:
             db.commit()
             db.refresh(existing)
 
+        media_map = load_announcement_media_map(db, [ann.id])
         return BookmarkItemResponse(
             announcement_id=str(existing.announcement_id),
             created_at=existing.created_at,
-            announcement=_to_summary(ann),
+            announcement=_to_summary(ann, media_map.get(ann.id)),
         )
 
     def remove_bookmark(

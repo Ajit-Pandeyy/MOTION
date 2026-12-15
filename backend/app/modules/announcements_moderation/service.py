@@ -10,14 +10,52 @@ from app.modules.announcements_moderation.models import Announcement
 from app.modules.announcements_moderation.schemas import (
     AnnouncementDetailResponse,
     AnnouncementListResponse,
+    AnnouncementMediaItem,
     AnnouncementSummaryResponse,
     CategoryCountResponse,
     PaginationMeta,
 )
+from app.modules.media.models import AnnouncementMedia, MediaAsset
 from app.modules.users_institutions.models import User, UserProfile
 
 
-def _to_summary(a: Announcement) -> AnnouncementSummaryResponse:
+def load_announcement_media_map(
+    db: Session,
+    announcement_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, list[AnnouncementMediaItem]]:
+    if not announcement_ids:
+        return {}
+    rows = db.execute(
+        select(AnnouncementMedia, MediaAsset)
+        .join(MediaAsset, AnnouncementMedia.media_asset_id == MediaAsset.id)
+        .where(
+            AnnouncementMedia.announcement_id.in_(announcement_ids),
+            AnnouncementMedia.moderation_status == "approved",
+        )
+        .order_by(
+            AnnouncementMedia.is_primary.desc(),
+            AnnouncementMedia.display_order.asc(),
+            AnnouncementMedia.created_at.asc(),
+        )
+    ).all()
+    result: dict[uuid.UUID, list[AnnouncementMediaItem]] = {}
+    for am, asset in rows:
+        result.setdefault(am.announcement_id, []).append(
+            AnnouncementMediaItem(
+                id=str(am.id),
+                media_asset_id=str(asset.id),
+                url=f"/api/v1/media/{asset.id}",
+                content_type=asset.content_type,
+                width=asset.width,
+                height=asset.height,
+                is_primary=am.is_primary,
+                display_order=am.display_order,
+            )
+        )
+    return result
+
+
+def _to_summary(a: Announcement, media: list[AnnouncementMediaItem] | None = None) -> AnnouncementSummaryResponse:
     return AnnouncementSummaryResponse(
         id=str(a.id),
         title=a.title,
@@ -39,6 +77,7 @@ def _to_summary(a: Announcement) -> AnnouncementSummaryResponse:
         tags=list(a.tags_json or []),
         visibility=a.visibility,
         published_at=a.published_at,
+        media=media if media is not None else [],
     )
 
 
@@ -211,9 +250,10 @@ class AnnouncementQueryService:
         total_pages = max(1, math.ceil(total_items / page_size)) if total_items > 0 else 1
         start = (page - 1) * page_size
         page_items = filtered[start : start + page_size]
+        media_map = load_announcement_media_map(db, [a.id for a in page_items])
 
         return AnnouncementListResponse(
-            items=[_to_summary(a) for a in page_items],
+            items=[_to_summary(a, media_map.get(a.id)) for a in page_items],
             pagination=PaginationMeta(
                 page=page,
                 page_size=page_size,
@@ -247,7 +287,8 @@ class AnnouncementQueryService:
         elif not _is_visible_in_shared_feed(announcement, current_user, profile):
             raise NotFoundError("Announcement not found.")
 
-        summary = _to_summary(announcement)
+        media_map = load_announcement_media_map(db, [announcement.id])
+        summary = _to_summary(announcement, media_map.get(announcement.id))
         return AnnouncementDetailResponse(
             **summary.model_dump(),
             created_at=announcement.created_at,
@@ -286,7 +327,9 @@ class AnnouncementQueryService:
             if aware_dt >= now:
                 upcoming.append((aware_dt, a))
         upcoming.sort(key=lambda pair: pair[0])
-        return [_to_summary(a) for _, a in upcoming[:limit]]
+        top = [a for _, a in upcoming[:limit]]
+        media_map = load_announcement_media_map(db, [a.id for a in top])
+        return [_to_summary(a, media_map.get(a.id)) for a in top]
 
 
 # Ensure unused sqlalchemy helpers are not flagged if imported later

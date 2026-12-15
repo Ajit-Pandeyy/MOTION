@@ -8,6 +8,17 @@ export type AnnouncementCategorySlug =
   | "notices_administration"
   | "miscellaneous";
 
+export interface AnnouncementMediaItem {
+  id: string;
+  media_asset_id: string;
+  url: string;
+  content_type: string;
+  width: number | null;
+  height: number | null;
+  is_primary: boolean;
+  display_order: number;
+}
+
 export interface AnnouncementItem {
   id: string;
   title: string;
@@ -23,6 +34,7 @@ export interface AnnouncementItem {
   venue?: string;
   registrationUrl?: string;
   tags: string[];
+  media?: AnnouncementMediaItem[];
   isForYou?: boolean;
   isCampusUpdate?: boolean;
   isMock?: boolean;

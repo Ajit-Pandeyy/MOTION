@@ -1,4 +1,4 @@
-import { Bookmark, Calendar, ExternalLink, MapPin, X } from "lucide-react";
+import { Bookmark, Calendar, ExternalLink, Maximize2, MapPin, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fetchAnnouncementDetail } from "../../api/announcements";
 import type { AnnouncementItem } from "../../types/announcement";
@@ -20,13 +20,21 @@ export function AnnouncementDetailModal({
 }: AnnouncementDetailModalProps) {
   const [detail, setDetail] = useState<AnnouncementItem | null>(item);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [activeMediaIndex, setActiveMediaIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [imgErrorIds, setImgErrorIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!item) {
       setDetail(null);
+      setActiveMediaIndex(0);
+      setLightboxOpen(false);
       return;
     }
     setDetail(item);
+    setActiveMediaIndex(0);
+    setLightboxOpen(false);
+    setImgErrorIds({});
     if (item.isMock) return;
 
     const controller = new AbortController();
@@ -48,6 +56,8 @@ export function AnnouncementDetailModal({
   if (!detail) return null;
 
   const catMeta = CATEGORY_META[detail.category];
+  const mediaList = detail.media ?? [];
+  const activeMedia = mediaList[activeMediaIndex] ?? mediaList[0] ?? null;
 
   return (
     <div
@@ -56,7 +66,7 @@ export function AnnouncementDetailModal({
       aria-modal="true"
       aria-labelledby="detail-modal-title"
     >
-      <div className="w-full max-w-xl rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-6 shadow-[var(--shadow-elevated)]">
+      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-6 shadow-[var(--shadow-elevated)]">
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="pastel">{catMeta.label}</Badge>
@@ -86,6 +96,67 @@ export function AnnouncementDetailModal({
         <p className="mt-4 text-sm leading-relaxed text-[var(--color-text-secondary)]">
           {detail.description}
         </p>
+
+        {activeMedia ? (
+          <div className="mt-4 space-y-2.5">
+            <div className="relative overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+              {imgErrorIds[activeMedia.media_asset_id] ? (
+                <div className="flex h-40 items-center justify-center text-xs text-[var(--color-text-muted)]">
+                  Poster image could not be loaded.
+                </div>
+              ) : (
+                <>
+                  <img
+                    src={activeMedia.url}
+                    alt={`${detail.title} poster ${activeMediaIndex + 1}`}
+                    onError={() =>
+                      setImgErrorIds((prev) => ({
+                        ...prev,
+                        [activeMedia.media_asset_id]: true,
+                      }))
+                    }
+                    className="mx-auto max-h-[380px] w-full object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(true)}
+                    aria-label="View poster full size"
+                    className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)]/90 px-2 py-1 text-[11px] font-medium text-[var(--color-text-primary)] backdrop-blur-sm hover:bg-[var(--color-bg-subtle)]"
+                  >
+                    <Maximize2 className="h-3 w-3" aria-hidden="true" />
+                    <span>Full size</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {mediaList.length > 1 ? (
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Announcement posters">
+                {mediaList.map((m, idx) => (
+                  <button
+                    key={m.media_asset_id}
+                    type="button"
+                    role="tab"
+                    aria-selected={idx === activeMediaIndex}
+                    aria-label={`View poster ${idx + 1}`}
+                    onClick={() => setActiveMediaIndex(idx)}
+                    className={`overflow-hidden rounded-[var(--radius-sm)] border p-0.5 transition-colors ${
+                      idx === activeMediaIndex
+                        ? "border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]"
+                        : "border-[var(--color-border-subtle)] opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    <img
+                      src={m.url}
+                      alt=""
+                      className="h-12 w-12 object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <dl className="mt-5 grid grid-cols-1 gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4 text-xs sm:grid-cols-2">
           <div>
@@ -135,6 +206,31 @@ export function AnnouncementDetailModal({
           ) : null}
         </div>
       </div>
+
+      {lightboxOpen && activeMedia ? (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full size poster preview"
+          onClick={() => setLightboxOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(false)}
+            aria-label="Close full size poster"
+            className="absolute right-4 top-4 rounded-full bg-black/60 p-2 text-white hover:bg-black/80"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={activeMedia.url}
+            alt={`${detail.title} full size poster`}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] max-w-[92vw] rounded-[var(--radius-md)] object-contain shadow-2xl"
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

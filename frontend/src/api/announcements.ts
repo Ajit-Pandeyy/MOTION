@@ -1,4 +1,4 @@
-import type { AnnouncementCategorySlug, AnnouncementItem } from "../types/announcement";
+import type { AnnouncementCategorySlug, AnnouncementItem, AnnouncementMediaItem } from "../types/announcement";
 
 export interface ApiPaginationMeta {
   page: number;
@@ -30,6 +30,7 @@ export interface ApiAnnouncementSummary {
   tags: string[];
   visibility: string;
   published_at: string | null;
+  media?: AnnouncementMediaItem[];
 }
 
 export interface ApiAnnouncementDetail extends ApiAnnouncementSummary {
@@ -86,6 +87,7 @@ export function mapApiAnnouncement(api: ApiAnnouncementSummary): AnnouncementIte
     venue: api.location ?? undefined,
     registrationUrl: api.registration_url ?? undefined,
     tags: api.tags ?? [],
+    media: api.media ?? [],
     isForYou: true,
     isCampusUpdate:
       api.category === "academic" ||

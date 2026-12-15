@@ -699,4 +699,220 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
       expect(screen.getByRole("tab", { name: /upcoming only/i })).toHaveAttribute("aria-selected", "true");
     });
   });
+
+  it("renders poster indicator, detail modal gallery, and full-size viewer for visual announcements", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true });
+    const baseFetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes("/api/v1/announcements") && !url.includes("/upcoming") && !url.includes("/categories")) {
+        const posterItem = {
+          id: "ann-poster-1",
+          title: "Visual HackFest 2026",
+          description: "HackFest with two extracted posters.",
+          organizer: "ABES Tech",
+          category: "hackathons_competitions",
+          subcategory: "hackathon",
+          registration_url: "https://abes.ac.in/hackfest",
+          start_at: null,
+          end_at: null,
+          deadline_at: "2026-12-28T18:00:00Z",
+          timing_raw_text: null,
+          location: "ABES Auditorium",
+          mode: "offline",
+          eligibility_text: null,
+          branches: [],
+          years: [],
+          semesters: [],
+          tags: ["hackathon"],
+          visibility: "PUBLIC",
+          published_at: "2026-12-15T10:00:00Z",
+          created_at: "2026-12-15T10:00:00Z",
+          updated_at: "2026-12-15T10:00:00Z",
+          media: [
+            {
+              id: "am-1",
+              media_asset_id: "asset-1",
+              url: "/api/v1/media/asset-1",
+              content_type: "image/png",
+              width: 800,
+              height: 1000,
+              is_primary: true,
+              display_order: 0,
+            },
+            {
+              id: "am-2",
+              media_asset_id: "asset-2",
+              url: "/api/v1/media/asset-2",
+              content_type: "image/jpeg",
+              width: 900,
+              height: 900,
+              is_primary: false,
+              display_order: 1,
+            },
+          ],
+        };
+        if (url.includes("/api/v1/announcements/ann-poster-1")) {
+          return new Response(JSON.stringify(posterItem), { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({
+            items: [posterItem],
+            pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1, has_next: false, has_prev: false },
+          }),
+          { status: 200 }
+        );
+      }
+      return baseFetch(input, init);
+    });
+
+    renderWithProviders("/announcements");
+    fireEvent.click(await screen.findByRole("tab", { name: /all campus/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Visual HackFest 2026")).toBeInTheDocument();
+    });
+    expect(screen.getByText(/2 posters/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^visual hackfest 2026$/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("img", { name: /visual hackfest 2026 poster 1/i })).toHaveAttribute(
+        "src",
+        "/api/v1/media/asset-1"
+      );
+    });
+    fireEvent.click(screen.getByRole("tab", { name: /view poster 2/i }));
+    expect(screen.getByRole("img", { name: /visual hackfest 2026 poster 2/i })).toHaveAttribute(
+      "src",
+      "/api/v1/media/asset-2"
+    );
+    fireEvent.click(screen.getByRole("button", { name: /view poster full size/i }));
+    expect(screen.getByRole("dialog", { name: /full size poster preview/i })).toBeInTheDocument();
+  });
+
+  it("supports Extracted Media selection in /admin/moderation and Media Backfill in /admin/sources", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true, role: "admin" });
+    const baseFetch = globalThis.fetch;
+    let publishedBody: Record<string, unknown> | null = null;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      if (url.endsWith("/api/v1/admin/candidates?review_status=pending&page=1&page_size=25")) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: "cand-1",
+                title: "Poster Event",
+                description: "Event with poster",
+                organizer: "ABES",
+                category: "workshops_events",
+                subcategory: null,
+                registration_url: null,
+                start_at: null,
+                end_at: null,
+                deadline_at: null,
+                timing_raw_text: null,
+                location: null,
+                mode: null,
+                eligibility_text: null,
+                branches: [],
+                years: [],
+                semesters: [],
+                tags: [],
+                confidence: 0.9,
+                privacy_flags: [],
+                review_status: "pending",
+                created_at: "2026-12-15T10:00:00Z",
+              },
+            ],
+            pagination: { page: 1, page_size: 25, total_items: 1, total_pages: 1, has_next: false, has_prev: false },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/v1/admin/candidates/cand-1")) {
+        return new Response(
+          JSON.stringify({
+            id: "cand-1",
+            title: "Poster Event",
+            description: "Event with poster",
+            organizer: "ABES",
+            category: "workshops_events",
+            subcategory: null,
+            registration_url: null,
+            start_at: null,
+            end_at: null,
+            deadline_at: null,
+            timing_raw_text: null,
+            location: null,
+            mode: null,
+            eligibility_text: null,
+            branches: [],
+            years: [],
+            semesters: [],
+            tags: [],
+            confidence: 0.9,
+            privacy_flags: [],
+            review_status: "pending",
+            created_at: "2026-12-15T10:00:00Z",
+            source: null,
+            media: [
+              {
+                media_asset_id: "m-poster",
+                url: "/api/v1/media/m-poster",
+                original_filename: "poster.png",
+                content_type: "image/png",
+                width: 800,
+                height: 1000,
+                is_likely_non_content: false,
+                is_selected: false,
+                is_primary: false,
+                display_order: 0,
+              },
+              {
+                media_asset_id: "m-logo",
+                url: "/api/v1/media/m-logo",
+                original_filename: "logo.jpg",
+                content_type: "image/jpeg",
+                width: 64,
+                height: 64,
+                is_likely_non_content: true,
+                is_selected: false,
+                is_primary: false,
+                display_order: 1,
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/v1/admin/candidates/cand-1/publish")) {
+        publishedBody = JSON.parse(String(init?.body || "{}"));
+        return new Response(JSON.stringify({ id: "ann-new", media: [] }), { status: 200 });
+      }
+      return baseFetch(input, init);
+    });
+
+    const { unmount } = renderWithProviders("/admin/moderation");
+    fireEvent.click(await screen.findByRole("button", { name: /review & moderate/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/extracted media/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/likely logo\/signature/i)).toBeInTheDocument();
+    const selectButtons = screen.getAllByRole("button", { name: /^select$/i });
+    fireEvent.click(selectButtons[0]);
+    fireEvent.click(screen.getByRole("button", { name: /publish announcement/i }));
+    await waitFor(() => {
+      expect(publishedBody).not.toBeNull();
+    });
+    expect((publishedBody as Record<string, unknown> | null)?.selected_media_ids).toEqual(["m-poster"]);
+    expect((publishedBody as Record<string, unknown> | null)?.primary_media_id).toEqual("m-poster");
+    unmount();
+
+    renderWithProviders("/admin/sources");
+    await waitFor(() => {
+      expect(screen.getByText(/media backfill \(enrich existing emails\)/i)).toBeInTheDocument();
+    });
+  });
 });

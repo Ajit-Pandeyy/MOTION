@@ -8,7 +8,11 @@ from sqlalchemy.orm import Session
 
 from app.modules.announcements_moderation.models import Announcement
 from app.modules.announcements_moderation.schemas import PaginationMeta
-from app.modules.announcements_moderation.service import AnnouncementQueryService, _to_summary
+from app.modules.announcements_moderation.service import (
+    AnnouncementQueryService,
+    _to_summary,
+    load_announcement_media_map,
+)
 from app.modules.bookmarks_personalization.models import Bookmark
 from app.modules.bookmarks_personalization.schemas import (
     NextMoveResponse,
@@ -313,11 +317,12 @@ class RecommendationService:
         total_pages = max(1, math.ceil(total_items / page_size)) if total_items > 0 else 1
         start = (page - 1) * page_size
         slice_items = scored[start : start + page_size]
+        media_map = load_announcement_media_map(db, [ann.id for ann, _, _, _ in slice_items])
 
         return RecommendationListResponse(
             items=[
                 RecommendationItemResponse(
-                    announcement=_to_summary(ann),
+                    announcement=_to_summary(ann, media_map.get(ann.id)),
                     relevance_score=sc,
                     reasons=reasons,
                     matched_criteria=matched,
@@ -373,12 +378,14 @@ class RecommendationService:
             return "Review announcement"
 
         actionable = [entry for entry in scored if _is_actionably_eligible(entry[0])]
+        top_actionable = actionable[:limit]
+        media_map = load_announcement_media_map(db, [ann.id for ann, _, _, _ in top_actionable])
         return [
             NextMoveResponse(
-                announcement=_to_summary(ann),
+                announcement=_to_summary(ann, media_map.get(ann.id)),
                 action_label=_action_label(ann),
                 reason=reasons[0],
                 relevance_score=sc,
             )
-            for ann, sc, reasons, _ in actionable[:limit]
+            for ann, sc, reasons, _ in top_actionable
         ]

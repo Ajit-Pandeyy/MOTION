@@ -39,4 +39,6 @@ SDP/sample_emails/real_emails/
 SDP/sample_emails/normalized_real/
 eval_viewer.html
 *.msg
+backend/media_storage/
+media_storage/
 *.tsbuildinfo

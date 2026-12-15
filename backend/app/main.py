@@ -18,6 +18,8 @@ from app.modules.bookmarks_personalization.recommendations_router import (
 from app.modules.bookmarks_personalization.router import router as bookmarks_router
 from app.modules.ingestion_sync.import_router import import_router
 from app.modules.mail_connections.router import router as mail_connections_router
+from app.modules.media import models as _media_models  # noqa: F401
+from app.modules.media.router import router as media_router
 from app.modules.users_institutions.router import router as profile_router
 
 
@@ -64,6 +66,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_moderation_router, prefix=settings.api_v1_prefix)
     app.include_router(import_router, prefix=settings.api_v1_prefix)
     app.include_router(mail_connections_router, prefix=settings.api_v1_prefix)
+    app.include_router(media_router, prefix=settings.api_v1_prefix)
     app.include_router(announcements_router, prefix=settings.api_v1_prefix)
     app.include_router(profile_router, prefix=settings.api_v1_prefix)
     app.include_router(bookmarks_router, prefix=settings.api_v1_prefix)

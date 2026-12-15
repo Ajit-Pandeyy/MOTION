@@ -15,6 +15,7 @@ from app.modules.classification_extraction.pipeline import IntelligencePipelineS
 from app.modules.ingestion_sync.manual_import_service import ManualImportService
 from app.modules.ingestion_sync.models import SourceMessage
 from app.modules.mail_connections import models as _mc_models  # noqa: F401
+from app.modules.media import models as _media_models  # noqa: F401
 
 logger = logging.getLogger("motion.worker")
 

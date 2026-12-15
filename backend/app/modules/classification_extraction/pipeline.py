@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import NotFoundError
 from app.modules.announcements_moderation.models import Announcement, AnnouncementSource
 from app.modules.classification_extraction.llm_adapter import LLMAdapterProtocol
@@ -17,6 +18,7 @@ from app.modules.deduplication.service import (
 )
 from app.modules.email_normalization.service import normalize_email
 from app.modules.ingestion_sync.models import SourceMessage
+from app.modules.media.service import MediaService
 from app.modules.sender_filtering.service import FilterPolicy, evaluate_message_relevance
 from app.modules.users_institutions.models import Institution
 from app.modules.validation_privacy.service import redact_pii, validate_and_apply_privacy
@@ -241,6 +243,7 @@ class IntelligencePipelineService:
                 )
                 announcements_linked += 1
 
+        MediaService(get_settings()).attach_source_media_to_candidates(db, source.id)
         db.commit()
         return PipelineProcessResult(
             source_message_id=str(source.id),

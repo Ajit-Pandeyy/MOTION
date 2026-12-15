@@ -8,6 +8,7 @@ import {
   type ApiCandidateSummary,
 } from "../../api/admin";
 import { CATEGORY_META, type AnnouncementCategorySlug } from "../../types/announcement";
+import { MediaPickerSection } from "../../components/admin/MediaPickerSection";
 
 function toDateTimeLocal(iso: string | null): string {
   if (!iso) return "";
@@ -42,6 +43,8 @@ export function AdminModerationPage() {
   const [branchesText, setBranchesText] = useState("");
   const [visibility, setVisibility] = useState<"PUBLIC" | "COHORT" | "PERSONAL">("PUBLIC");
   const [reason, setReason] = useState("");
+  const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([]);
+  const [primaryMediaId, setPrimaryMediaId] = useState<string | null>(null);
 
   const load = useCallback(() => {
     const controller = new AbortController();
@@ -83,6 +86,8 @@ export function AdminModerationPage() {
       setBranchesText(d.branches.join(", "));
       setVisibility("PUBLIC");
       setReason("");
+      setSelectedMediaIds(d.media.filter((m) => m.is_selected).map((m) => m.media_asset_id));
+      setPrimaryMediaId(d.media.find((m) => m.is_primary)?.media_asset_id ?? null);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load candidate.");
     }
@@ -111,6 +116,8 @@ export function AdminModerationPage() {
         branches,
         visibility,
         reason: reason.trim() || null,
+        selected_media_ids: selectedMediaIds,
+        primary_media_id: primaryMediaId,
       });
       setDetail(null);
       load();
@@ -380,6 +387,16 @@ export function AdminModerationPage() {
                   className="mt-1 w-full rounded border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-2.5 py-1.5"
                 />
               </div>
+
+              <MediaPickerSection
+                items={detail.media}
+                selectedIds={selectedMediaIds}
+                primaryId={primaryMediaId}
+                onChange={(nextSelected, nextPrimary) => {
+                  setSelectedMediaIds(nextSelected);
+                  setPrimaryMediaId(nextPrimary);
+                }}
+              />
             </div>
 
             {detail.review_status === "pending" && (

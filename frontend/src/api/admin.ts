@@ -1,5 +1,5 @@
 import { ensureCsrfToken } from "./user";
-import type { AnnouncementCategorySlug } from "../types/announcement";
+import type { AnnouncementCategorySlug, AnnouncementMediaItem } from "../types/announcement";
 
 export interface ApiPagination {
   page: number;
@@ -99,8 +99,27 @@ export interface ApiCandidateSummary {
   created_at: string;
 }
 
+export interface ApiCandidateMediaItem {
+  media_asset_id: string;
+  url: string;
+  original_filename: string | null;
+  content_type: string;
+  width: number | null;
+  height: number | null;
+  is_likely_non_content: boolean;
+  is_selected: boolean;
+  is_primary: boolean;
+  display_order: number;
+}
+
+export interface ApiAdminAnnouncementMediaResponse {
+  selected: AnnouncementMediaItem[];
+  available: ApiCandidateMediaItem[];
+}
+
 export interface ApiCandidateDetail extends ApiCandidateSummary {
   source: ApiSafeSourceProvenance | null;
+  media: ApiCandidateMediaItem[];
 }
 
 export interface ApiCandidateList {
@@ -132,6 +151,7 @@ export interface ApiAdminAnnouncement {
   published_at: string | null;
   created_at: string;
   updated_at: string;
+  media: AnnouncementMediaItem[];
 }
 
 export interface ApiAdminAnnouncementList {
@@ -313,6 +333,38 @@ export function unpublishAdminAnnouncement(id: string, reason?: string): Promise
   });
 }
 
+export function updateCandidateMedia(
+  id: string,
+  selectedMediaIds: string[],
+  primaryMediaId: string | null
+): Promise<ApiCandidateMediaItem[]> {
+  return adminRequest<ApiCandidateMediaItem[]>(`/api/v1/admin/candidates/${id}/media`, {
+    method: "PUT",
+    body: JSON.stringify({
+      selected_media_ids: selectedMediaIds,
+      primary_media_id: primaryMediaId,
+    }),
+  });
+}
+
+export function fetchAdminAnnouncementMedia(id: string): Promise<ApiAdminAnnouncementMediaResponse> {
+  return adminRequest<ApiAdminAnnouncementMediaResponse>(`/api/v1/admin/announcements/${id}/media`);
+}
+
+export function updateAdminAnnouncementMedia(
+  id: string,
+  selectedMediaIds: string[],
+  primaryMediaId: string | null
+): Promise<ApiAdminAnnouncementMediaResponse> {
+  return adminRequest<ApiAdminAnnouncementMediaResponse>(`/api/v1/admin/announcements/${id}/media`, {
+    method: "PUT",
+    body: JSON.stringify({
+      selected_media_ids: selectedMediaIds,
+      primary_media_id: primaryMediaId,
+    }),
+  });
+}
+
 export function fetchAdminAuditLogs(
   params: { resource_id?: string; page?: number; page_size?: number },
   signal?: AbortSignal
@@ -386,6 +438,44 @@ export async function uploadImportBatch(files: File[]): Promise<ApiImportBatch> 
     throw new Error(message);
   }
   return (await res.json()) as ApiImportBatch;
+}
+
+export interface ApiMediaEnrichFileResult {
+  filename: string;
+  status: string;
+  images_added: number;
+  detail: string | null;
+}
+
+export interface ApiMediaEnrichResponse {
+  submitted_count: number;
+  enriched_count: number;
+  results: ApiMediaEnrichFileResult[];
+}
+
+export async function enrichImportMedia(files: File[]): Promise<ApiMediaEnrichResponse> {
+  const csrf = readCsrfCookie() || (await ensureCsrfToken());
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append("files", file);
+  }
+  const res = await fetch("/api/v1/admin/imports/enrich-media", {
+    method: "POST",
+    credentials: "include",
+    headers: { Accept: "application/json", "X-CSRF-Token": csrf },
+    body: formData,
+  });
+  if (!res.ok) {
+    let message = `Media enrichment failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (body?.error?.message) message = body.error.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as ApiMediaEnrichResponse;
 }
 
 export function fetchImportBatches(signal?: AbortSignal): Promise<ApiImportBatch[]> {

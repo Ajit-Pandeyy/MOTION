@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bookmark, Calendar, Building2 } from "lucide-react";
+import { ArrowUpRight, Bookmark, Calendar, Building2, Image as ImageIcon } from "lucide-react";
 import type { AnnouncementItem } from "../../types/announcement";
 import { CATEGORY_META } from "../../types/announcement";
 import { Badge } from "../ui/Badge";
@@ -30,6 +30,12 @@ export function AnnouncementCard({
             </Badge>
           ) : null}
           {item.mode ? <Badge tone="neutral">{item.mode}</Badge> : null}
+          {item.media && item.media.length > 0 ? (
+            <Badge tone="neutral">
+              <ImageIcon className="h-3 w-3" aria-hidden="true" />
+              <span>{item.media.length > 1 ? `${item.media.length} posters` : "Poster"}</span>
+            </Badge>
+          ) : null}
         </div>
 
         <button

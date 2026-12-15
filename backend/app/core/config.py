@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     import_max_file_bytes: int = 5 * 1024 * 1024
     import_max_batch_bytes: int = 25 * 1024 * 1024
 
+    media_storage_dir: str = "media_storage"
+    media_max_image_bytes: int = 10 * 1024 * 1024
+    media_max_pixels: int = 25_000_000
+    media_max_dimension: int = 6000
+    media_max_images_per_message: int = 10
+
 
 @lru_cache
 def get_settings() -> Settings:
