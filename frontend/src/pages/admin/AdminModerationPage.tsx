@@ -81,7 +81,7 @@ export function AdminModerationPage() {
       setDeadlineAt(toDateTimeLocal(d.deadline_at));
       setEligibilityText(d.eligibility_text ?? "");
       setBranchesText(d.branches.join(", "));
-      setVisibility(d.branches.length > 0 ? "COHORT" : "PUBLIC");
+      setVisibility("PUBLIC");
       setReason("");
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Failed to load candidate.");
@@ -347,11 +347,19 @@ export function AdminModerationPage() {
                     className="mt-1 w-full rounded border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-2.5 py-1.5"
                   >
                     <option value="PUBLIC">PUBLIC (All approved ABES students)</option>
-                    <option value="COHORT">COHORT (Verified eligible branches/years)</option>
+                    <option value="COHORT">COHORT (Restricted to verified eligible cohort)</option>
                     <option value="PERSONAL">PERSONAL (Owner only)</option>
                   </select>
                 </div>
               </div>
+
+              <p className="rounded bg-[var(--color-bg-subtle)] px-2.5 py-1.5 text-[11px] text-[var(--color-text-secondary)]">
+                {visibility === "PUBLIC"
+                  ? "PUBLIC makes this discoverable to all approved students. Any listed branches are used for personalization/eligibility notes without hiding the announcement."
+                  : visibility === "COHORT"
+                    ? "COHORT hides this from all students unless an admin has verified their matching branch/year/semester."
+                    : "PERSONAL is strictly private to the owner."}
+              </p>
 
               <div>
                 <label className="block text-[var(--color-text-secondary)]">Eligibility Notes</label>

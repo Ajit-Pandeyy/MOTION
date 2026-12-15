@@ -38,11 +38,17 @@ export interface NextMoveEntry {
   score: number;
 }
 
-export async function fetchRecommendations(
-  pageSize = 6,
+export async function fetchRecommendationsFeed(
+  params: { page?: number; pageSize?: number; category?: string; q?: string } = {},
   signal?: AbortSignal
 ): Promise<{ items: RecommendationEntry[]; pagination: ApiPaginationMeta }> {
-  const res = await fetch(`/api/v1/recommendations?page=1&page_size=${pageSize}`, {
+  const sp = new URLSearchParams();
+  sp.set("page", String(params.page ?? 1));
+  sp.set("page_size", String(params.pageSize ?? 20));
+  if (params.category) sp.set("category", params.category);
+  if (params.q && params.q.trim()) sp.set("q", params.q.trim());
+
+  const res = await fetch(`/api/v1/recommendations?${sp.toString()}`, {
     credentials: "include",
     headers: { Accept: "application/json" },
     signal,
@@ -60,6 +66,13 @@ export async function fetchRecommendations(
     })),
     pagination: data.pagination,
   };
+}
+
+export async function fetchRecommendations(
+  pageSize = 6,
+  signal?: AbortSignal
+): Promise<{ items: RecommendationEntry[]; pagination: ApiPaginationMeta }> {
+  return fetchRecommendationsFeed({ page: 1, pageSize }, signal);
 }
 
 export async function fetchNextMoves(

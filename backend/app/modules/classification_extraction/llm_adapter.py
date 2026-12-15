@@ -43,7 +43,13 @@ EXPLICIT_BRANCH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("CSE-DS", re.compile(r"\bCSE\s*[–-]\s*(?:DS|Data\s+Science)\b", re.IGNORECASE)),
     ("ECE", re.compile(r"\bECE\b")),
     ("EEE", re.compile(r"\bEEE\b")),
-    ("IT", re.compile(r"(?:\b(?:CSE|ECE|B\.?Tech|Branch(?:es)?)\s*[,/&]\s*IT\b|\bIT\s*[,/&]\s*(?:CSE|ECE)\b)")),
+    (
+        "IT",
+        re.compile(
+            r"(?:\b(?:CSE|ECE|B\.?Tech|Branch(?:es)?)(?:\s*[,/&]\s*|\s+and\s+)IT\b"
+            r"|\bIT(?:\s*[,/&]\s*|\s+and\s+)(?:CSE|ECE)\b)"
+        ),
+    ),
     ("ME", re.compile(r"(?:\b(?:CSE|ECE|B\.?Tech|Branch(?:es)?)\s*[,/&]\s*ME\b|\bDepartment\s+of\s+ME\b)")),
     ("CE", re.compile(r"(?:\b(?:CSE|ECE|B\.?Tech|Branch(?:es)?)\s*[,/&]\s*CE\b|\bDepartment\s+of\s+CE\b)")),
     ("B.Tech", re.compile(r"\bB\.?\s*Tech\.?\b", re.IGNORECASE)),
@@ -51,6 +57,31 @@ EXPLICIT_BRANCH_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("BCA", re.compile(r"\bBCA\b")),
 ]
 SEMESTER_RE = re.compile(r"\b([1-8])(?:st|nd|rd|th)\s+sem(?:ester)?\b", re.IGNORECASE)
+ELIGIBILITY_CUE_RE = re.compile(
+    r"\b(?:eligib(?:le|ility)|open\s+to|exclusively\s+for|restricted\s+to|only\s+for|"
+    r"target\s+audience|mandatory\s+for|applicable\s+(?:to|for)|"
+    r"for\s+(?:[A-Za-z0-9.&/-]+\s+){0,5}students)\b",
+    re.IGNORECASE,
+)
+ORGANIZER_LINE_RE = re.compile(
+    r"\b(?:organis(?:ed|ing)\s+by|department\s+of|presented\s+by|hosted\s+by)\b",
+    re.IGNORECASE,
+)
+MODE_HYBRID_RE = re.compile(
+    r"\b(?:hybrid\s+(?:mode|format|event|participation)|mode\s*:\s*hybrid|"
+    r"both\s+online\s+and\s+offline|online\s+and\s+in[- ]person)\b",
+    re.IGNORECASE,
+)
+MODE_OFFLINE_RE = re.compile(
+    r"\b(?:offline\s+(?:mode|event|hackathon|workshop)|in[- ]person|campus\s+auditorium|"
+    r"central\s+auditorium|seminar\s+hall|venue\s*:)\b",
+    re.IGNORECASE,
+)
+MODE_ONLINE_RE = re.compile(
+    r"\b(?:online\s+(?:mode|event|webinar|session|workshop)|virtual\s+(?:mode|event|session)|"
+    r"mode\s*:\s*online|via\s+(?:zoom|google\s+meet|microsoft\s+teams))\b",
+    re.IGNORECASE,
+)
 DEADLINE_CUE_RE = re.compile(
     r"\b(?:deadline|last\s+date|closes|apply\s+by|submit\s+by|due\s+(?:on|by)|register\s+by)\b",
     re.IGNORECASE,
@@ -178,14 +209,30 @@ def classify_category_rule(text: str) -> tuple[AnnouncementCategory, str | None,
 
 
 def _detect_mode(text: str) -> str | None:
-    lower = text.lower()
-    if "hybrid" in lower:
+    if MODE_HYBRID_RE.search(text):
         return "hybrid"
-    if "offline" in lower or "auditorium" in lower or "in-person" in lower:
+    if MODE_OFFLINE_RE.search(text):
         return "offline"
-    if "online" in lower or "virtual" in lower or "zoom" in lower or "teams" in lower:
+    if MODE_ONLINE_RE.search(text):
         return "online"
     return None
+
+
+def _extract_explicit_eligibility(text: str, category: str) -> tuple[list[str], list[int]]:
+    """Extract branch/semester restrictions ONLY from explicit eligibility lines (never for achievements)."""
+    if category == "student_achievements":
+        return [], []
+    branches: list[str] = []
+    semesters: set[int] = set()
+    for line in text.splitlines():
+        if not ELIGIBILITY_CUE_RE.search(line) or ORGANIZER_LINE_RE.search(line):
+            continue
+        for name, pat in EXPLICIT_BRANCH_PATTERNS:
+            if pat.search(line) and name not in branches:
+                branches.append(name)
+        for m in SEMESTER_RE.finditer(line):
+            semesters.add(int(m.group(1)))
+    return branches, sorted(semesters)
 
 
 def _parse_single_date(segment: str, tz: ZoneInfo) -> tuple[datetime | None, str | None]:
@@ -308,8 +355,7 @@ class DeterministicFallbackExtractor:
             start_at, end_at, deadline_at, timing_raw = _extract_dates_and_deadline(section, institution_timezone)
             mode = _detect_mode(section)
 
-            branches = [name for name, pat in EXPLICIT_BRANCH_PATTERNS if pat.search(section)]
-            semesters = sorted({int(m.group(1)) for m in SEMESTER_RE.finditer(section)})
+            branches, semesters = _extract_explicit_eligibility(section, category)
 
             items.append(
                 ExtractedAnnouncementItem(

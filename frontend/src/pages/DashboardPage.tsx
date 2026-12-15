@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchAnnouncements, type ApiPaginationMeta } from "../api/announcements";
+import { fetchRecommendationsFeed } from "../api/recommendations";
 import { AnnouncementCard } from "../components/announcements/AnnouncementCard";
 import type { DashboardShellContext } from "../components/layout/DashboardShell";
 import { StateBlock } from "../components/ui/StateBlock";
 import { CATEGORY_META, type AnnouncementCategorySlug, type AnnouncementItem } from "../types/announcement";
 
-type FeedTab = "all" | "deadlines";
+type FeedTab = "for_me" | "all" | "deadlines";
 type SortOrder = "newest" | "deadline_asc";
 
 interface DashboardPageProps {
@@ -23,12 +24,13 @@ export function DashboardPage({
   heading = "All Updates",
   subtitle = "Browse all published announcements across every category.",
 }: DashboardPageProps) {
-  const [activeTab, setActiveTab] = useState<FeedTab>("all");
+  const [activeTab, setActiveTab] = useState<FeedTab>(forcedCategory || savedOnly ? "all" : "for_me");
   const [selectedCategory, setSelectedCategory] = useState<AnnouncementCategorySlug | "all">("all");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   const [page, setPage] = useState(1);
 
   const [apiItems, setApiItems] = useState<AnnouncementItem[]>([]);
+  const [reasonsById, setReasonsById] = useState<Record<string, string>>({});
   const [pagination, setPagination] = useState<ApiPaginationMeta | null>(null);
   const [loading, setLoading] = useState(!savedOnly);
   const [error, setError] = useState<string | null>(null);
@@ -52,30 +54,60 @@ export function DashboardPage({
     setLoading(true);
     setError(null);
 
-    fetchAnnouncements(
-      {
-        q: ctx.searchQuery.trim() || undefined,
-        category: effectiveCategory,
-        upcoming_only: activeTab === "deadlines",
-        sort: sortOrder,
-        page,
-        page_size: 20,
-      },
-      controller.signal
-    )
-      .then((res) => {
-        setApiItems(res.items);
-        setPagination(res.pagination);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(err instanceof Error ? err.message : "Failed to load announcements.");
-        setLoading(false);
-      });
+    if (activeTab === "for_me" && !forcedCategory) {
+      fetchRecommendationsFeed(
+        {
+          page,
+          pageSize: 20,
+          category: effectiveCategory,
+          q: ctx.searchQuery.trim() || undefined,
+        },
+        controller.signal
+      )
+        .then((res) => {
+          setApiItems(res.items.map((r) => r.item));
+          const map: Record<string, string> = {};
+          for (const entry of res.items) {
+            if (entry.reasons.length > 0) {
+              map[entry.item.id] = entry.reasons[0];
+            }
+          }
+          setReasonsById(map);
+          setPagination(res.pagination);
+          setLoading(false);
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          setError(err instanceof Error ? err.message : "Failed to load personalized feed.");
+          setLoading(false);
+        });
+    } else {
+      fetchAnnouncements(
+        {
+          q: ctx.searchQuery.trim() || undefined,
+          category: effectiveCategory,
+          upcoming_only: activeTab === "deadlines",
+          sort: sortOrder,
+          page,
+          page_size: 20,
+        },
+        controller.signal
+      )
+        .then((res) => {
+          setApiItems(res.items);
+          setReasonsById({});
+          setPagination(res.pagination);
+          setLoading(false);
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          setError(err instanceof Error ? err.message : "Failed to load announcements.");
+          setLoading(false);
+        });
+    }
 
     return () => controller.abort();
-  }, [savedOnly, ctx.searchQuery, effectiveCategory, activeTab, sortOrder, page, reloadTick]);
+  }, [savedOnly, forcedCategory, ctx.searchQuery, effectiveCategory, activeTab, sortOrder, page, reloadTick]);
 
   const savedFiltered = useMemo(() => {
     if (!savedOnly) return [];
@@ -117,7 +149,8 @@ export function DashboardPage({
           <div className="flex items-center gap-1" role="tablist" aria-label="Feed view">
             {(
               [
-                { id: "all", label: "All Published" },
+                { id: "for_me", label: "For Me" },
+                { id: "all", label: "All Campus" },
                 { id: "deadlines", label: "Upcoming Only" },
               ] as const
             ).map((tab) => (
@@ -139,18 +172,24 @@ export function DashboardPage({
           </div>
 
           <div className="flex items-center gap-3">
-            <label htmlFor="feed-sort" className="sr-only">
-              Sort announcements
-            </label>
-            <select
-              id="feed-sort"
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as SortOrder)}
-              className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-2.5 py-1 text-xs text-[var(--color-text-primary)]"
-            >
-              <option value="newest">Newest first</option>
-              <option value="deadline_asc">Earliest deadline</option>
-            </select>
+            {activeTab === "for_me" ? (
+              <span className="text-[11px] font-medium text-[var(--color-text-muted)]">Relevance ranked</span>
+            ) : (
+              <>
+                <label htmlFor="feed-sort" className="sr-only">
+                  Sort announcements
+                </label>
+                <select
+                  id="feed-sort"
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+                  className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-2.5 py-1 text-xs text-[var(--color-text-primary)]"
+                >
+                  <option value="newest">Newest first</option>
+                  <option value="deadline_asc">Earliest deadline</option>
+                </select>
+              </>
+            )}
             <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
               {pagination ? `${pagination.total_items} items` : `${displayedItems.length} items`}
             </span>
@@ -224,13 +263,17 @@ export function DashboardPage({
       ) : (
         <div className="space-y-3">
           {displayedItems.map((item) => (
-            <AnnouncementCard
-              key={item.id}
-              item={item}
-              isSaved={ctx.savedIds.includes(item.id)}
-              onToggleSave={ctx.onToggleSave}
-              onOpenDetails={ctx.onSelectAnnouncement}
-            />
+            <div key={item.id} className="space-y-1">
+              <AnnouncementCard
+                item={item}
+                isSaved={ctx.savedIds.includes(item.id)}
+                onToggleSave={ctx.onToggleSave}
+                onOpenDetails={ctx.onSelectAnnouncement}
+              />
+              {activeTab === "for_me" && !forcedCategory && !savedOnly && reasonsById[item.id] ? (
+                <p className="px-1 text-[11px] text-[var(--color-text-muted)]">{reasonsById[item.id]}</p>
+              ) : null}
+            </div>
           ))}
         </div>
       )}

@@ -18,6 +18,7 @@ _service = RecommendationService()
 def list_recommendations(
     category: str | None = Query(default=None, max_length=64),
     subcategory: str | None = Query(default=None, max_length=64),
+    q: str | None = Query(default=None, max_length=200),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=50),
     current_user: User = Depends(get_current_user),
@@ -28,6 +29,7 @@ def list_recommendations(
         current_user=current_user,
         category=category,
         subcategory=subcategory,
+        q=q,
         page=page,
         page_size=page_size,
     )

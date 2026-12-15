@@ -400,11 +400,16 @@ function mockApiFetch(opts: MockOptions = {}) {
           headers: { "Content-Type": "application/json" },
         });
       }
+      const parsed = new URL(url, "http://localhost");
+      const q = (parsed.searchParams.get("q") || "").toLowerCase();
+      const filtered = q
+        ? items.filter((i) => `${i.title} ${i.description}`.toLowerCase().includes(q))
+        : items;
       return new Response(
         JSON.stringify({
-          items: items.map((a, idx) => ({
+          items: filtered.map((a, idx) => ({
             announcement: a,
-            score: idx === 0 ? 84.5 : 68.0,
+            relevance_score: idx === 0 ? 84.5 : 68.0,
             reasons: [
               idx === 0
                 ? "Recommended because it matches your Hackathons & Competitions preferences and Python interests."
@@ -414,8 +419,8 @@ function mockApiFetch(opts: MockOptions = {}) {
           })),
           pagination: {
             page: 1,
-            page_size: 6,
-            total_items: items.length,
+            page_size: 20,
+            total_items: filtered.length,
             total_pages: 1,
             has_next: false,
             has_prev: false,
@@ -665,7 +670,33 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /sources & email ingestion/i })).toBeInTheDocument();
     });
-    expect(screen.getByText(/entra unconfigured/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/entra unconfigured/i)).toBeInTheDocument();
+    });
     expect(screen.getByText(/completed/i)).toBeInTheDocument();
+  });
+
+  it("supports For Me, All Campus, and Upcoming Only tabs on All Updates", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true });
+    renderWithProviders("/announcements");
+    await waitFor(() => {
+      expect(
+        screen.getByText(/matches your Hackathons & Competitions preferences and Python interests/i)
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByRole("tab", { name: /for me/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText(/relevance ranked/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /all campus/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /all campus/i })).toHaveAttribute("aria-selected", "true");
+    });
+    expect(screen.getByLabelText(/sort announcements/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /upcoming only/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: /upcoming only/i })).toHaveAttribute("aria-selected", "true");
+    });
   });
 });

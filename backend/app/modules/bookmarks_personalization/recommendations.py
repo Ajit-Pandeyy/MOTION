@@ -248,6 +248,7 @@ class RecommendationService:
         current_user: User,
         category: str | None = None,
         subcategory: str | None = None,
+        q: str | None = None,
     ) -> list[tuple[Announcement, float, list[str], list[str]]]:
         now = datetime.now(UTC)
         visible = self._ann_service._load_visible_shared(db, current_user)
@@ -257,12 +258,17 @@ class RecommendationService:
         bookmarked_ann_ids = {b.announcement_id for b in user_bookmarks}
         bookmarked_categories = {a.category for a in visible if a.id in bookmarked_ann_ids}
 
+        q_lower = q.strip().lower() if q and q.strip() else None
         scored: list[tuple[Announcement, float, list[str], list[str]]] = []
         for ann in visible:
             if category and ann.category != category:
                 continue
             if subcategory and ann.subcategory != subcategory:
                 continue
+            if q_lower:
+                haystack = f"{ann.title} {ann.description or ''} {ann.organizer or ''}".lower()
+                if q_lower not in haystack:
+                    continue
             if not _passes_hard_eligibility(ann, profile, now):
                 continue
 
@@ -298,10 +304,11 @@ class RecommendationService:
         current_user: User,
         category: str | None = None,
         subcategory: str | None = None,
+        q: str | None = None,
         page: int = 1,
         page_size: int = 10,
     ) -> RecommendationListResponse:
-        scored = self._score_visible(db, current_user, category=category, subcategory=subcategory)
+        scored = self._score_visible(db, current_user, category=category, subcategory=subcategory, q=q)
         total_items = len(scored)
         total_pages = max(1, math.ceil(total_items / page_size)) if total_items > 0 else 1
         start = (page - 1) * page_size
@@ -334,7 +341,22 @@ class RecommendationService:
         limit: int = 3,
     ) -> list[NextMoveResponse]:
         scored = self._score_visible(db, current_user)
+        profile = db.scalar(select(UserProfile).where(UserProfile.user_id == current_user.id))
         now = datetime.now(UTC)
+
+        def _is_actionably_eligible(ann: Announcement) -> bool:
+            if profile is None:
+                return True
+            req_branches = [b.lower() for b in (ann.branches_json or [])]
+            if req_branches and profile.branch and profile.branch.lower() not in req_branches:
+                return False
+            req_years = list(ann.years_json or [])
+            if req_years and profile.graduation_year is not None and profile.graduation_year not in req_years:
+                return False
+            req_sems = list(ann.semesters_json or [])
+            if req_sems and profile.semester is not None and profile.semester not in req_sems:
+                return False
+            return True
 
         # Prioritize actionable items (deadlines, upcoming starts, or high-relevance opportunities)
         def _action_label(ann: Announcement) -> str:
@@ -342,12 +364,15 @@ class RecommendationService:
             st = _aware(ann.start_at)
             if dl is not None and dl >= now:
                 return "Apply before deadline"
+            if dl is not None and dl < now and st is not None and st >= now:
+                return "Event upcoming (registration closed)"
             if st is not None and st >= now:
                 return "Register for upcoming event"
             if ann.category == "career_opportunities":
                 return "Explore opportunity"
             return "Review announcement"
 
+        actionable = [entry for entry in scored if _is_actionably_eligible(entry[0])]
         return [
             NextMoveResponse(
                 announcement=_to_summary(ann),
@@ -355,5 +380,5 @@ class RecommendationService:
                 reason=reasons[0],
                 relevance_score=sc,
             )
-            for ann, sc, reasons, _ in scored[:limit]
+            for ann, sc, reasons, _ in actionable[:limit]
         ]
