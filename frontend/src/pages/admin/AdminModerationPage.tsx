@@ -146,6 +146,10 @@ export function AdminModerationPage() {
 
   const handleReEvaluate = async () => {
     if (!detail) return;
+    const confirmed = window.confirm(
+      "Re-evaluating will replace extracted fields (title, description, category, subcategory, dates, eligibility, and tags) from the source email while preserving your current media selections. Continue?"
+    );
+    if (!confirmed) return;
     setActionBusy(true);
     setActionError(null);
     try {

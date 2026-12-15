@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -333,9 +334,13 @@ class AdminModerationService:
         base = _to_candidate_summary(c)
         media_items = self._load_candidate_media_items(db, c)
         if not media_items:
-            added = MediaService(get_settings()).attach_source_media_to_candidates(db, c.source_message_id)
-            if added > 0:
-                db.commit()
+            try:
+                added = MediaService(get_settings()).attach_source_media_to_candidates(db, c.source_message_id)
+                if added > 0:
+                    db.commit()
+                    media_items = self._load_candidate_media_items(db, c)
+            except IntegrityError:
+                db.rollback()
                 media_items = self._load_candidate_media_items(db, c)
         return CandidateDetailResponse(**base.model_dump(), source=safe_src, media=media_items)
 
