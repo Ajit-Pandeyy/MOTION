@@ -6,20 +6,19 @@
 
 **Your campus. Your opportunities. Your next move.**
 
-A smarter way to discover what matters on campus.
+An institutional intelligence platform that turns campus communications into meaningful, personalized opportunities.
 
-![Status](https://img.shields.io/badge/status-in_development-111111?style=flat-square)
-![React](https://img.shields.io/badge/React-TypeScript-111111?style=flat-square&logo=react&logoColor=white)
+![Status](https://img.shields.io/badge/status-MVP%20%7C%20pilot%20preparation-111111?style=flat-square)
+![React](https://img.shields.io/badge/frontend-React%20%2B%20TypeScript-111111?style=flat-square&logo=react&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/backend-FastAPI-111111?style=flat-square&logo=fastapi&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/database-PostgreSQL-111111?style=flat-square&logo=postgresql&logoColor=white)
 
-[The product](#the-product) · [How it works](#how-it-works) · [Architecture](#architecture) · [Development](#development)
+[The product](#the-product) · [Features](#features) · [Architecture](#architecture) · [Run locally](#run-locally) · [Roadmap](#roadmap)
 
 </div>
 
-<!-- Add a real screenshot of the MOTION landing page or personalized dashboard here.
-     Example: ![MOTION dashboard](docs/images/dashboard.png)
-     Check that the image contains only synthetic or approved public data. -->
+<!-- Optional: add a real MOTION dashboard screenshot using synthetic or explicitly authorized content.
+     Example: ![MOTION dashboard](docs/images/dashboard.png) -->
 
 ---
 
@@ -27,52 +26,84 @@ A smarter way to discover what matters on campus.
 
 College inboxes are full of opportunities. Finding the right ones shouldn't be another task on a student's to-do list.
 
-**MOTION brings campus announcements, internships, hackathons, events and academic updates into one organized workspace, designed around each student's interests and academic journey.**
+MOTION transforms scattered institutional announcements into a single, searchable, personalized campus workspace. From hackathons and internships to academic notices, workshops and student achievements, it helps students discover what matters, understand why it's relevant, and take their next step.
 
-Instead of scrolling through repetitive emails, students can discover relevant information, understand why it matters, track deadlines and decide what to do next.
+Rather than asking every student to connect their personal inbox, MOTION processes authorized institutional communications centrally and delivers approved announcements to the right audience.
 
-## Built around students
+## Features
+
+### Built around students
 
 | Discover | Personalize | Take action |
 | :--- | :--- | :--- |
-| Browse a unified, searchable campus feed. | Find opportunities matched to academic context and interests. | Save announcements and stay on top of important deadlines. |
-| Explore hackathons, internships, events and academic updates. | Get transparent, explainable recommendations. | Prioritize meaningful actions through **Your Next Moves**. |
+| Explore a unified campus feed, search announcements and browse categories. | Find opportunities matched to interests, skills, academic context and career goals. | Bookmark opportunities and prioritize deadlines with **Your Next Moves**. |
+| Switch between **For Me**, **All Campus** and **Upcoming Only**. | Understand why an opportunity is recommended through explainable relevance signals. | Open structured details and view original event posters without navigating the email inbox. |
+
+### Built for institutions
+
+- **Independent student accounts:** Institutional email registration, administrator approval, academic cohort verification and secure account recovery.
+- **Administrative workspace:** Student lifecycle management, role-based access, source management, moderation queues and audit history.
+- **Multi-source ingestion:** Batch import authorized Outlook `.msg` and `.eml` files through a shared processing pipeline.
+- **Human-controlled publication:** Review structured candidates, correct extracted information and approve announcements and media before publication.
+- **Original visual content:** Extract, validate and preserve event posters and embedded images, with explicit media approval and protected delivery.
 
 ## How it works
 
-MOTION is designed to process announcement information once and make it useful to many students, without requiring everyone to connect their own inbox.
+1. **Collect** — Administrators import authorized institutional email files.
+2. **Understand** — MOTION normalizes, filters, deduplicates and extracts one or more structured announcement candidates.
+3. **Validate** — The backend applies privacy rules; moderators verify categories, dates, eligibility, visibility and original posters.
+4. **Discover** — Approved announcements become searchable campus information, ranked for each student's context.
 
-1. **Collect** — Acquire announcements from authorized institutional sources.
-2. **Understand** — Normalize, filter, deduplicate and extract structured information.
-3. **Validate** — Check dates, eligibility and privacy before content can be published.
-4. **Discover** — Deliver approved announcements through common and personalized feeds.
+Microsoft Graph is designed as an additional, administrator-authorized ingestion source. The live connector remains pending institutional Microsoft Entra approval; manual ingestion already works independently.
 
 ## Architecture
 
-A modular monolith with asynchronous processing, shared announcement storage and explicit privacy boundaries.
+A modular monolith with asynchronous processing, canonical announcements and explicit access boundaries.
 
 ```mermaid
 flowchart TD
-    A["Authorized Outlook source / file import (planned live intake)"] --> B["Normalization & relevance filtering"]
-    B --> C["Deduplication"]
-    C --> D["Structured extraction"]
-    D --> E["Validation & privacy checks"]
-    E --> F["Human moderation (planned interface)"]
-    F --> G[("Canonical announcements · PostgreSQL")]
-    G --> H["FastAPI · Announcement API"]
-    I["Student profiles & preferences"] --> J["Explainable recommendation engine"]
-    G --> J
-    H --> K["MOTION · React dashboard"]
-    J --> K
+    A["Authorized .msg / .eml files"] --> B["Admin ingestion"]
+    AG["Microsoft Graph - live approval pending"] -.-> B
+    B --> C[("Private source messages")]
+    B --> M["Validate embedded images"]
+    M --> MS[("Protected media storage")]
+    B --> Q[("PostgreSQL job queue")]
+    Q --> W["Background worker"]
+    C --> W
+    W --> E["Normalize, filter, deduplicate & extract"]
+    E --> F["Candidate validation & privacy checks"]
+    F --> R["Admin moderation & media approval"]
+    MS --> R
+    R --> P[("Canonical announcements")]
+    P --> API["FastAPI - authorized announcement API"]
+    U[("Student profiles, preferences & bookmarks")] --> S["Deterministic relevance ranking"]
+    P --> S
+    S --> API
+    MS --> API
+    API --> UI["React - personalized campus workspace"]
 ```
 
-### Engineering principles
+### Intelligence layer
 
-- **Canonical announcements:** Separate private source emails from student-facing records.
-- **Cost-aware intelligence:** Filter and deduplicate before invoking external AI, with a deterministic extraction fallback.
-- **Explainable personalization:** Rank opportunities using eligibility, interests, academic context and urgency.
-- **Privacy by design:** Enforce ownership and visibility at the backend, with human-controlled shared publication as the intended model.
-- **Reliable processing:** PostgreSQL-backed background jobs, concurrency-safe claiming, retries and idempotency.
+The intelligence engine is deliberately cost-aware and explainable, not dependent on a paid model API.
+
+- Rule-based relevance filtering and structured classification across campus announcement categories.
+- Multi-announcement extraction, content fingerprints and cross-source canonical deduplication.
+- Separate event dates, registration deadlines, participation eligibility and event mode.
+- Deterministic 0–100 recommendation scoring with evidence-based explanations.
+- Optional LLM adapter architecture for future validated enhancements.
+
+The current local MVP runs with `LLM_PROVIDER=none`: no external LLM calls are required.
+
+### Privacy and access
+
+| Access scope | Behaviour |
+| :--- | :--- |
+| **PUBLIC** | Available to approved members of the originating institution, not the anonymous internet. |
+| **COHORT** | Restricted to the explicitly authorized and verified academic audience. |
+| **PERSONAL** | Restricted to the intended owner; excluded from shared feeds. |
+
+Raw source messages are separate from canonical announcements. The application uses backend authorization, institution isolation, password hashing, CSRF protection, revocable sessions and explicit moderator-controlled publication. Images are validated, re-encoded and served through protected endpoints rather than public static storage.
 
 ## Technology
 
@@ -80,46 +111,60 @@ flowchart TD
 | :--- | :--- |
 | Frontend | React, TypeScript, Vite, Tailwind CSS |
 | Backend | Python, FastAPI, Pydantic |
-| Data | PostgreSQL, SQLAlchemy, Alembic |
-| Intelligence | Rule-based filtering, structured extraction, model-independent LLM adapters |
-| Integrations | MSAL, Microsoft Graph (mock-verified; live authorization pending) |
+| Database | PostgreSQL 16, SQLAlchemy, Alembic |
+| Processing | PostgreSQL-backed jobs, concurrent job claiming, retries and idempotent processing |
+| Intelligence | Deterministic filtering, extraction and ranking; optional model adapters |
+| Email and media | extract-msg, MIME parsing, Pillow, protected local media storage |
+| Integration | MSAL, Microsoft Graph (mock-tested; live authorization pending) |
 | Quality | Pytest, Vitest, Ruff, TypeScript |
 
-## Development
+## Run locally
 
-MOTION is under active development, with an initial controlled campus pilot planned.
+### Prerequisites
 
-- [x] Database foundation and modular backend
-- [x] Announcement intelligence pipeline and offline email evaluation
-- [x] Responsive dashboard and public landing page
-- [x] Announcement APIs, search, filters and pagination
-- [x] Persistent profiles, preferences and bookmarks
-- [x] Explainable recommendation and next-action engine
-- [ ] Independent student authentication and account approval
-- [ ] Administrative dashboard and moderation workflow
-- [ ] Manual email import and authorized live Outlook integration
-- [ ] Controlled pilot and deployment validation
+- Python and a backend virtual environment
+- Node.js and npm
+- Docker with Docker Compose
 
-The dashboard currently supports synthetic development data. Live Outlook ingestion and external LLM validation remain pending. Offline evaluation has been performed on a small representative dataset; it is not evidence of production-level accuracy.
+From the repository root, configure the backend environment from the repository's example configuration. Set local database credentials, signing and encryption secrets, `LLM_PROVIDER=none`, and the media storage path. Keep all secrets outside version control.
 
-### Run locally
-
-With Python, Node.js, Docker and the repository dependencies installed, configure the development environment using the repository's `.env.example` and start PostgreSQL:
+### 1. Database and setup
 
 ```bash
 docker compose up -d postgres
+
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+alembic upgrade head
 ```
 
-Start the backend in one terminal, with the configured backend virtual environment:
+Provision an administrator on first setup:
+
+```bash
+python -m app.cli create-admin
+```
+
+### 2. Start the application
+
+Open three separate terminals from the repository root.
+
+**Backend API**
 
 ```bash
 cd backend
-source .venv/bin/activate
-alembic upgrade head
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Start the frontend in a second terminal:
+**Background worker**
+
+```bash
+cd backend
+.venv/bin/python -m app.modules.background_jobs.worker
+```
+
+**Frontend**
 
 ```bash
 cd frontend
@@ -127,7 +172,71 @@ npm install
 npm run dev
 ```
 
-Use the local URL printed by Vite. Never commit credentials, token caches or private email fixtures.
+Open the local URL printed by Vite. Sign in as the provisioned administrator, import an authorized or synthetic email through **Admin → Sources**, review its extracted candidates, and publish an approved announcement.
+
+> The background worker does not automatically reload after Python code changes. Restart it whenever ingestion, media or intelligence pipeline code changes.
+
+### 3. Health and tests
+
+```bash
+curl -sS http://127.0.0.1:8000/api/v1/health
+curl -sS http://127.0.0.1:8000/api/v1/health/ready
+```
+
+From the repository root:
+
+```bash
+cd backend
+.venv/bin/ruff check app tests
+.venv/bin/pytest -v
+```
+
+In a separate terminal:
+
+```bash
+cd frontend
+npm test
+npx tsc -b
+npm run build
+```
+
+For detailed setup, backup, recovery and troubleshooting procedures, see the [local operational runbook](docs/LOCAL_OPERATIONAL_RUNBOOK.md).
+
+## Quality and current status
+
+The latest completed integrated audit (Phase 4.5.5, 16 December 2026) reported:
+
+| Verification | Result |
+| :--- | :--- |
+| Backend tests | 58 passed |
+| Frontend tests | 17 passed |
+| Ruff, TypeScript and production build | Passed |
+| Database migrations | Verified through `0007_media_assets` |
+| Database and media restoration | Verified in an isolated environment |
+| Authenticated desktop and mobile workflows | Verified in light and dark modes |
+| Live Microsoft Graph integration | Not yet verified |
+| Network-dependent dependency vulnerability audits | Pending completion |
+
+The intelligence pipeline has been evaluated with a limited dataset of 12 real email samples and 16 synthetic cases. Evaluation findings are specific to that dataset and are not a claim of production-level accuracy.
+
+**Release status:** Ready for a local product demonstration. A controlled institutional pilot remains conditional on institutional approval, secure hosting and operational safeguards. MOTION is not yet generally deployed.
+
+## Roadmap
+
+- [x] Modular foundation and intelligence pipeline
+- [x] Searchable student dashboard and persistent preferences
+- [x] Explainable personalized recommendations
+- [x] Institutional authentication and administrative approval
+- [x] Manual ingestion, moderation and campus-wide discovery
+- [x] Protected original email media and poster backfill
+- [x] Integrated system audit and local demonstration readiness
+- [ ] MVP release and deployment preparation
+- [ ] Institutional proposal and authorization
+- [ ] Controlled student pilot and feedback
+- [ ] Live Microsoft Graph integration
+- [ ] Engagement improvements and production rollout
+
+See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [integrated audit report](docs/PHASE_4_5_5_INTEGRATED_AUDIT_AND_PILOT_READINESS_REPORT.md) for detailed progress and known limitations.
 
 ---
 
