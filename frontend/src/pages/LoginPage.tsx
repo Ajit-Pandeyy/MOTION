@@ -26,8 +26,6 @@ export function LoginPage() {
       await refreshAuth();
       if (user.account_status === "pending_approval") {
         navigate("/pending-approval", { replace: true });
-      } else if (user.role === "admin" || user.role === "moderator") {
-        navigate("/admin", { replace: true });
       } else {
         navigate("/dashboard", { replace: true });
       }

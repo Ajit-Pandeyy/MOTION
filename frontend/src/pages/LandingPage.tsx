@@ -145,9 +145,10 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)]">
-      {/* Section 1 — Minimal Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+      {/* Section 1 — Neumorphic Top Navigation */}
+      <header className="sticky top-0 z-30 pt-3">
+        <div className="mx-auto max-w-6xl px-3 sm:px-6">
+          <div className="neumorphic-nav flex h-14 items-center justify-between gap-2 rounded-[18px] px-3.5 sm:gap-4 sm:px-5">
           <Link to="/" aria-label="MOTION home" className="shrink-0">
             <MotionLogo markClassName="h-5 w-[22px] sm:h-6 sm:w-[27px]" wordmarkClassName="h-3.5 w-auto sm:h-4" />
           </Link>
@@ -190,6 +191,7 @@ export function LandingPage() {
               <span>Get Started</span>
               <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
             </Link>
+          </div>
           </div>
         </div>
       </header>

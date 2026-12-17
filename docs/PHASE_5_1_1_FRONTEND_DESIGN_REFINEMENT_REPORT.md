@@ -62,3 +62,41 @@ Following visual review of Phase 5.1.1, a targeted corrective pass was completed
    - **Backend Ruff & Pytest:** **`All checks passed!`** and **`58 passed, 0 failed`**
    - **Browser Verification:** Verified light & dark themes, `0px` horizontal overflow at `1440×900`, `390×844`, and `320×640`, animated sidebar tracking (including browser back), restored mobile drawer, `"AP"` / `"SA"` avatars, `/announcements/hackathons` redirect, and `/admin` login redirect.
 
+---
+
+## 9. Final Design Corrections (Sculpted Vertical Sidebar, Neumorphic Landing Navbar & `/dashboard` Default Login)
+1. **Sculpted Vertical Sidebar Contour (`AnimatedNavIndicator.tsx`):**
+   - Replaced the sliding rectangle with an original SVG contour path (`svg[data-sculpted-indicator="true"]`) running along the left edge of `<nav>` and curving smoothly outward around the active `[aria-current="page"]` item with upper-edge highlight, contour border, and restrained drop shadow (`--sidebar-contour-fill`, `--sidebar-contour-stroke`, `--sidebar-contour-highlight`).
+   - Uses `useEffect` + `MutationObserver` + `ResizeObserver` + `requestAnimationFrame` so the sculpted surface renders immediately on initial mount (including `/dashboard` and `/admin` reloads) and interpolates smoothly (`270ms` spring easing) across route changes and browser back/forward navigation.
+2. **Neumorphic Landing Navbar (`LandingPage.tsx`):**
+   - Wrapped the sticky landing header in a unified `.neumorphic-nav` shell (`rounded-[18px]`, inset highlight, lower shadow, backdrop blur) in both light and dark themes without modifying any other landing page section or `#product` showcase.
+3. **Restored `/dashboard` Default Login Destination (`LoginPage.tsx`):**
+   - Approved students, moderators, and administrators all land on `/dashboard` (Overview) after normal login, while authorized admins/moderators retain access to `/admin` via the `Admin Console` link in the sidebar.
+4. **Final Verification:**
+   - **Frontend Vitest (`npm test`):** **`18 passed, 0 failed`**
+   - **TypeScript (`npx tsc -b`) & Vite Build (`npm run build`):** **Passed** (`CSS: 52.77 kB`, `gzip: 9.78 kB`; `JS: 489.26 kB`, `gzip: 129.19 kB`)
+   - **Backend Ruff & Pytest:** **`All checks passed!`** and **`58 passed, 0 failed`**
+   - **Browser Verification (`1440×900`):** Verified light & dark `.neumorphic-nav`, immediate sculpted `Overview` indicator after admin login to `/dashboard` (`svg[data-sculpted-indicator="true"]` count `1`), `Student Achievements` (light) and `Hackathons & Competitions` (dark) with pointer moved away, browser back tracking, and `Admin Console` access.
+
+## 10. Recessed Neumorphic Depth & 2px Contour Refinement
+
+Following visual review of the initial sculpted sidebar, a focused depth refinement was applied to `AnimatedNavIndicator.tsx` and `tokens.css` (using `ThemeToggle.tsx`'s recessed track as the primary material reference):
+
+1. **Theme-Specific Recessed Depth Tokens (`frontend/src/styles/tokens.css`):**
+   - Replaced the flat `--sidebar-contour-fill` with `--sidebar-contour-fill-top`, `--sidebar-contour-fill-bottom`, `--sidebar-contour-stroke`, `--sidebar-contour-inner-shadow`, and `--sidebar-contour-highlight` independently tuned for `:root` (light) and `[data-theme="dark"]` (dark).
+2. **Contour-Following SVG Inner Shadow & `2px` Left Contour (`frontend/src/components/layout/AnimatedNavIndicator.tsx`):**
+   - Added `useId()`-scoped `<linearGradient>`, `<clipPath>`, and a contour-following SVG `<filter>` (`feOffset dy=2`, `feGaussianBlur stdDeviation=2.5`, `feComposite`, `feFlood`) plus a clipped lower-edge inner highlight path, removing the outer `drop-shadow` so the selected tab appears physically recessed into the sidebar surface.
+   - Strengthened the continuous left vertical rail (`xRail = 4`) and `edgePath` stroke to `strokeWidth="2"`, applied identically across both student (`Sidebar.tsx`) and administrative (`AdminShell.tsx`) sidebars.
+3. **Verification:**
+   - **Frontend Vitest (`npm test`):** **`18 passed, 0 failed`**
+   - **TypeScript (`npx tsc -b`) & Vite Build (`npm run build`):** **Passed** (`dist/assets/index-Ljqgu5_a.css: 53.18 kB`, `gzip: 9.83 kB`; `dist/assets/index-CPjRE5mS.js: 490.24 kB`, `gzip: 129.58 kB`)
+   - **Browser Verification (`1440×900`):** Verified unclipped `svg[data-sculpted-indicator="true"]` (`linearGradient`, `clipPath`, `filter`, `stroke-width="2"`) on Light `Overview` / `Student Achievements` / `My Interests`, Dark `Hackathons & Competitions`, and Dark `/admin` (`AdminShell`), plus browser back/forward, direct reload, and zero horizontal overflow (`1440px`).
+   - **Before / After Screenshots:**
+     - Before (Light): `/Users/ajterminator45/.gemini/antigravity/brain/aa49430d-aec8-4a17-b367-1bd9eeb68842/browser_sandbox/screenshots/step_20_shot_1_sidebar_achievements_light.png`
+     - After (Light): `/Users/ajterminator45/.gemini/antigravity/brain/7e6f6e5b-d437-4bb6-aa1a-d49782a96ea1/browser_sandbox/screenshots/step_14_shot_1.png`
+     - Before (Dark): `/Users/ajterminator45/.gemini/antigravity/brain/aa49430d-aec8-4a17-b367-1bd9eeb68842/browser_sandbox/screenshots/step_22_shot_1_sidebar_hackathons_dark.png`
+     - After (Dark): `/Users/ajterminator45/.gemini/antigravity/brain/7e6f6e5b-d437-4bb6-aa1a-d49782a96ea1/browser_sandbox/screenshots/step_22_shot_1.png`
+     - After (Admin Dark): `/Users/ajterminator45/.gemini/antigravity/brain/46a8ebd7-a3ee-449c-808f-329d56551f40/browser_evidence/7e6f6e5b-d437-4bb6-aa1a-d49782a96ea1/final_step_24.png`
+
+
+

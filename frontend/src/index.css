@@ -192,6 +192,13 @@
   transform: scale(0.95);
 }
 
+.neumorphic-nav {
+  background-color: var(--neumorphic-nav-bg);
+  border: 1px solid var(--neumorphic-nav-border);
+  box-shadow: var(--neumorphic-nav-shadow);
+  backdrop-filter: blur(10px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .motion-float-a,
   .motion-float-b,
