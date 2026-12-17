@@ -1,40 +1,63 @@
-import { ArrowRight, ArrowUpRight, Bookmark, Clock, Moon, Sun } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Award,
+  BellRing,
+  BookOpen,
+  Bookmark,
+  Briefcase,
+  CalendarDays,
+  Clock,
+  Compass,
+  Trophy,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MotionLogo, MotionMark } from "../components/brand/MotionLogo";
+import { HeroFloatingPreview } from "../components/landing/HeroFloatingPreview";
+import { RevealOnScroll } from "../components/motion/RevealOnScroll";
+import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
 import { MOCK_ANNOUNCEMENTS } from "../data/mockAnnouncements";
 import { DEFAULT_STUDENT_PROFILE } from "../data/mockProfile";
 import { CATEGORY_META, type AnnouncementCategorySlug } from "../types/announcement";
 
-const CORE_CATEGORIES: { slug: AnnouncementCategorySlug; summary: string }[] = [
+const CORE_CATEGORIES: { slug: AnnouncementCategorySlug; summary: string; icon: LucideIcon }[] = [
   {
     slug: "student_achievements",
     summary: "Competition victories, internship offers, awards, and department recognitions.",
+    icon: Award,
   },
   {
     slug: "hackathons_competitions",
     summary: "National hackathons, ideathons, coding contests, and innovation challenges.",
+    icon: Trophy,
   },
   {
     slug: "internships_placements",
     summary: "Campus drives, off-campus openings, and pre-placement recruitment notices.",
+    icon: Briefcase,
   },
   {
     slug: "career_opportunities",
     summary: "Open-source programs, GSoC, research fellowships, scholarships, and mentorships.",
+    icon: Compass,
   },
   {
     slug: "workshops_events",
     summary: "Expert talks, alumni interactions, hands-on workshops, and technical club events.",
+    icon: CalendarDays,
   },
   {
     slug: "academic",
     summary: "Seating plans, exam schedules, assessments, and semester deadlines.",
+    icon: BookOpen,
   },
   {
     slug: "notices_administration",
     summary: "Official circulars, holiday notices, and campus operational updates.",
+    icon: BellRing,
   },
 ];
 
@@ -60,106 +83,161 @@ const HOW_IT_WORKS = [
 ];
 
 const PERSONALIZATION_DIMENSIONS = [
-  { label: "Branch", detail: "Surface drives and assessments specific to your department." },
-  { label: "Academic year", detail: "Filter opportunities relevant to 1st through final year." },
-  { label: "Semester", detail: "Highlight semester-specific academic notices and deadlines." },
-  { label: "Interests", detail: "Prioritize hackathons, open source, research, or workshops." },
-  { label: "Career goals", detail: "Keep internships, placements, and fellowships front and center." },
+  {
+    label: "Branch",
+    detail: "Surface drives and assessments specific to your department.",
+    example: "CSE & IT → Prioritize SDE drives, coding contests & lab schedules",
+  },
+  {
+    label: "Academic year",
+    detail: "Filter opportunities relevant to 1st through final year.",
+    example: "3rd Year → Surface summer internships & pre-placement talks",
+  },
+  {
+    label: "Semester",
+    detail: "Highlight semester-specific academic notices and deadlines.",
+    example: "Semester 6 → Match exam seating plans & project submissions",
+  },
+  {
+    label: "Interests",
+    detail: "Prioritize hackathons, open source, research, or workshops.",
+    example: "AI/ML & Open Source → Rank IMLC, GSoC & datathons higher",
+  },
+  {
+    label: "Career goals",
+    detail: "Keep internships, placements, and fellowships front and center.",
+    example: "Software Engineering → Surface Next Moves with application deadlines",
+  },
 ];
 
 export function LandingPage() {
-  const { theme, toggleTheme } = useTheme();
   const { user } = useAuth();
   const exploreTarget = user?.account_status === "approved" ? "/dashboard" : "/register";
   const previewMoves = MOCK_ANNOUNCEMENTS.slice(0, 3);
   const previewDeadlines = MOCK_ANNOUNCEMENTS.filter((a) => Boolean(a.deadlineLabel)).slice(0, 3);
 
+  const [activeDimension, setActiveDimension] = useState(0);
+  const workflowRef = useRef<HTMLDivElement | null>(null);
+  const [workflowVisible, setWorkflowVisible] = useState(() => {
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return true;
+    return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  });
+
+  useEffect(() => {
+    if (workflowVisible) return;
+    const el = workflowRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setWorkflowVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setWorkflowVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [workflowVisible]);
+
   return (
     <div className="min-h-screen bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)]">
       {/* Section 1 — Minimal Top Navigation */}
       <header className="sticky top-0 z-30 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
           <Link to="/" aria-label="MOTION home" className="shrink-0">
-            <MotionLogo markClassName="h-6 w-[27px]" wordmarkClassName="h-4 w-auto" />
+            <MotionLogo markClassName="h-5 w-[22px] sm:h-6 sm:w-[27px]" wordmarkClassName="h-3.5 w-auto sm:h-4" />
           </Link>
 
           <nav aria-label="Landing navigation" className="hidden items-center gap-7 text-[13px] text-[var(--color-text-secondary)] md:flex">
-            <a href="#product" className="transition-colors hover:text-[var(--color-text-primary)]">
+            <a
+              href="#product"
+              className="relative py-1 transition-colors after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-current after:transition-all after:duration-200 hover:text-[var(--color-text-primary)] hover:after:w-full"
+            >
               Product
             </a>
-            <a href="#how-it-works" className="transition-colors hover:text-[var(--color-text-primary)]">
+            <a
+              href="#how-it-works"
+              className="relative py-1 transition-colors after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-current after:transition-all after:duration-200 hover:text-[var(--color-text-primary)] hover:after:w-full"
+            >
               How it works
             </a>
-            <a href="#personalization" className="transition-colors hover:text-[var(--color-text-primary)]">
+            <a
+              href="#personalization"
+              className="relative py-1 transition-colors after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-current after:transition-all after:duration-200 hover:text-[var(--color-text-primary)] hover:after:w-full"
+            >
               For students
             </a>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              className="rounded-md p-2 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-            >
-              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+            <ThemeToggle />
 
             <Link
               to="/login"
-              className="hidden rounded-[var(--radius-md)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] sm:inline-flex"
+              className="motion-press hidden rounded-[var(--radius-md)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)] sm:inline-flex"
             >
               Sign in
             </Link>
 
             <Link
               to="/register"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-3.5 py-2 text-xs font-medium text-[var(--color-bg-canvas)] transition-opacity hover:opacity-90"
+              className="tactile-primary group inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-2.5 py-2 text-xs font-medium text-[var(--color-bg-canvas)] hover:opacity-90 sm:px-3.5"
             >
               <span>Get Started</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
             </Link>
           </div>
         </div>
       </header>
 
       <main>
-        {/* Section 2 — Hero */}
-        <section className="mx-auto max-w-6xl px-4 pb-16 pt-16 sm:px-6 sm:pt-24">
-          <div className="max-w-3xl">
-            <p className="micro-label">YOUR CAMPUS. YOUR NEXT MOVE.</p>
-            <h1
-              style={{ fontFamily: "var(--font-display)" }}
-              className="mt-4 text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-[var(--color-text-primary)] sm:text-5xl lg:text-[56px]"
-            >
-              Stay ahead of what&apos;s happening.
-            </h1>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-[var(--color-text-secondary)] sm:text-lg">
-              MOTION brings campus announcements, student opportunities, competitions, internships,
-              and important deadlines into one organized space — tailored to your academic journey.
-            </p>
+        {/* Section 2 — Asymmetrical Hero */}
+        <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-20">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
+            <div className="lg:col-span-6">
+              <p className="micro-label">YOUR CAMPUS. YOUR NEXT MOVE.</p>
+              <h1
+                style={{ fontFamily: "var(--font-display)" }}
+                className="mt-4 text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-[var(--color-text-primary)] sm:text-5xl lg:text-[54px]"
+              >
+                Stay ahead of what&apos;s happening.
+              </h1>
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--color-text-secondary)] sm:text-lg">
+                MOTION brings campus announcements, student opportunities, competitions, internships,
+                and important deadlines into one organized space — tailored to your academic journey.
+              </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                to={exploreTarget}
-                className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-5 py-2.5 text-sm font-medium text-[var(--color-bg-canvas)] transition-opacity hover:opacity-90"
-              >
-                <span>Explore MOTION</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <a
-                href="#how-it-works"
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-5 py-2.5 text-sm font-medium text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-strong)]"
-              >
-                <span>See how it works</span>
-              </a>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link
+                  to={exploreTarget}
+                  className="tactile-primary group inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-5 py-2.5 text-sm font-medium text-[var(--color-bg-canvas)] hover:opacity-90"
+                >
+                  <span>Explore MOTION</span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                </Link>
+                <a
+                  href="#how-it-works"
+                  className="motion-press inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-5 py-2.5 text-sm font-medium text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]"
+                >
+                  <span>See how it works</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6">
+              <HeroFloatingPreview />
             </div>
           </div>
         </section>
 
-        {/* Section 3 — Product Preview */}
+        {/* Section 3 — Product Preview (Protected) */}
         <section id="product" className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-          <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] shadow-[var(--shadow-elevated)]">
+          <RevealOnScroll distance={10}>
+            <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] shadow-[var(--shadow-elevated)]">
             {/* Preview Window Header */}
             <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-4 py-2.5 text-xs">
               <div className="flex items-center gap-2">
@@ -263,12 +341,13 @@ export function LandingPage() {
               </div>
             </div>
           </div>
+          </RevealOnScroll>
         </section>
 
         {/* Section 4 — What MOTION Brings Together */}
         <section className="border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="max-w-2xl">
+            <RevealOnScroll className="max-w-2xl">
               <p className="micro-label">Structured Categories</p>
               <h2
                 style={{ fontFamily: "var(--font-display)" }}
@@ -276,32 +355,42 @@ export function LandingPage() {
               >
                 What MOTION brings together.
               </h2>
-            </div>
+            </RevealOnScroll>
 
             <div className="mt-10 grid grid-cols-1 divide-y divide-[var(--color-border-subtle)] border-y border-[var(--color-border-subtle)] md:grid-cols-2 md:divide-y-0">
-              {CORE_CATEGORIES.map(({ slug, summary }, idx) => {
+              {CORE_CATEGORIES.map(({ slug, summary, icon: Icon }, idx) => {
                 const meta = CATEGORY_META[slug];
                 return (
-                  <Link
+                  <RevealOnScroll
                     key={slug}
-                    to={`/discover/${meta.routeSlug}`}
-                    className={`group flex items-start justify-between gap-4 border-[var(--color-border-subtle)] py-5 transition-colors hover:bg-[var(--color-bg-subtle)] md:px-5 ${
+                    delayMs={idx * 40}
+                    className={`border-[var(--color-border-subtle)] ${
                       idx % 2 === 0 ? "md:border-r" : ""
                     } ${idx < CORE_CATEGORIES.length - 1 ? "md:border-b" : ""}`}
                   >
-                    <div>
-                      <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
-                        {meta.label}
-                      </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">
-                        {summary}
-                      </p>
-                    </div>
-                    <ArrowUpRight
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-text-primary)]"
-                      aria-hidden="true"
-                    />
-                  </Link>
+                    <Link
+                      to={`/discover/${meta.routeSlug}`}
+                      className="group flex h-full items-start justify-between gap-4 py-5 transition-colors duration-200 hover:bg-[var(--color-bg-subtle)] focus-visible:bg-[var(--color-bg-subtle)] md:px-5"
+                    >
+                      <div className="flex items-start gap-3.5 transition-transform duration-200 group-hover:translate-x-0.5">
+                        <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] text-[var(--color-text-secondary)] transition-colors group-hover:border-[var(--color-border-strong)] group-hover:text-[var(--color-text-primary)]">
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <div>
+                          <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                            {meta.label}
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+                            {summary}
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowUpRight
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--color-text-primary)]"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </RevealOnScroll>
                 );
               })}
             </div>
@@ -310,32 +399,77 @@ export function LandingPage() {
 
         {/* Section 5 — How It Works */}
         <section id="how-it-works" className="border-t border-[var(--color-border-subtle)] py-20">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <p className="micro-label">How It Works</p>
-            <h2
-              style={{ fontFamily: "var(--font-display)" }}
-              className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl"
-            >
-              From scattered notices to clear next moves.
-            </h2>
+          <div ref={workflowRef} className="mx-auto max-w-6xl px-4 sm:px-6">
+            <RevealOnScroll>
+              <p className="micro-label">How It Works</p>
+              <h2
+                style={{ fontFamily: "var(--font-display)" }}
+                className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl"
+              >
+                From scattered notices to clear next moves.
+              </h2>
+            </RevealOnScroll>
 
-            <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-3">
-              {HOW_IT_WORKS.map((item) => (
-                <div
-                  key={item.step}
-                  className="border-t border-[var(--color-border-strong)] pt-5"
-                >
-                  <span className="text-xs font-semibold text-[var(--color-text-muted)] tabular-nums">
-                    {item.step}
-                  </span>
-                  <h3 className="mt-2 text-base font-semibold text-[var(--color-text-primary)]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-                    {item.description}
-                  </p>
-                </div>
-              ))}
+            {/* Curved connecting progression path (desktop) */}
+            <div className="relative mt-10">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 900 48"
+                fill="none"
+                className="mb-2 hidden h-10 w-full md:block"
+                preserveAspectRatio="none"
+              >
+                <path
+                  d="M 40 28 C 200 4, 280 44, 450 24 C 620 4, 700 42, 860 20"
+                  stroke="var(--color-border-strong)"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  style={{
+                    strokeDasharray: 960,
+                    strokeDashoffset: workflowVisible ? 0 : 960,
+                    transition: "stroke-dashoffset 850ms var(--motion-ease-editorial)",
+                  }}
+                />
+                {[
+                  { cx: 40, cy: 28 },
+                  { cx: 450, cy: 24 },
+                  { cx: 860, cy: 20 },
+                ].map((pt, i) => (
+                  <circle
+                    key={i}
+                    cx={pt.cx}
+                    cy={pt.cy}
+                    r="4"
+                    fill="var(--color-bg-canvas)"
+                    stroke="var(--color-text-primary)"
+                    strokeWidth="1.75"
+                    style={{
+                      opacity: workflowVisible ? 1 : 0,
+                      transition: `opacity 300ms var(--motion-ease-standard) ${200 + i * 220}ms`,
+                    }}
+                  />
+                ))}
+              </svg>
+
+              <div className="grid grid-cols-1 gap-8 border-l border-[var(--color-border-strong)] pl-5 md:grid-cols-3 md:border-l-0 md:pl-0">
+                {HOW_IT_WORKS.map((item, idx) => (
+                  <RevealOnScroll
+                    key={item.step}
+                    delayMs={idx * 90}
+                    className="relative md:border-t md:border-[var(--color-border-subtle)] md:pt-5"
+                  >
+                    <span className="text-xs font-semibold text-[var(--color-text-muted)] tabular-nums">
+                      {item.step}
+                    </span>
+                    <h3 className="mt-2 text-base font-semibold text-[var(--color-text-primary)]">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+                      {item.description}
+                    </p>
+                  </RevealOnScroll>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -346,7 +480,7 @@ export function LandingPage() {
           className="border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] py-20"
         >
           <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12">
-            <div className="lg:col-span-5">
+            <RevealOnScroll className="lg:col-span-5">
               <p className="micro-label">Built for Your Journey</p>
               <h2
                 style={{ fontFamily: "var(--font-display)" }}
@@ -358,26 +492,45 @@ export function LandingPage() {
                 Instead of reading every forwarded thread, MOTION adapts your view to your academic
                 context and personal goals.
               </p>
-            </div>
+
+              <div className="mt-5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] p-3.5 text-xs">
+                <p className="micro-label">Signal Preview · Sample</p>
+                <p className="mt-1.5 font-medium text-[var(--color-text-primary)]">
+                  {PERSONALIZATION_DIMENSIONS[activeDimension]?.example}
+                </p>
+              </div>
+            </RevealOnScroll>
 
             <div className="divide-y divide-[var(--color-border-subtle)] border-y border-[var(--color-border-subtle)] lg:col-span-7">
-              {PERSONALIZATION_DIMENSIONS.map((dim) => (
-                <div key={dim.label} className="flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-                  <span className="text-sm font-semibold text-[var(--color-text-primary)]">
-                    {dim.label}
-                  </span>
-                  <span className="text-xs text-[var(--color-text-secondary)] sm:text-right">
-                    {dim.detail}
-                  </span>
-                </div>
-              ))}
+              {PERSONALIZATION_DIMENSIONS.map((dim, idx) => {
+                const isSelected = idx === activeDimension;
+                return (
+                  <button
+                    key={dim.label}
+                    type="button"
+                    onMouseEnter={() => setActiveDimension(idx)}
+                    onFocus={() => setActiveDimension(idx)}
+                    onClick={() => setActiveDimension(idx)}
+                    className={`flex w-full flex-col gap-1 px-3 py-4 text-left transition-colors duration-150 sm:flex-row sm:items-center sm:justify-between sm:gap-6 ${
+                      isSelected ? "bg-[var(--color-bg-canvas)]" : "hover:bg-[var(--color-bg-subtle)]"
+                    }`}
+                  >
+                    <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                      {dim.label}
+                    </span>
+                    <span className="text-xs text-[var(--color-text-secondary)] sm:text-right">
+                      {dim.detail}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>
 
         {/* Section 7 — Final CTA */}
         <section className="border-t border-[var(--color-border-subtle)] py-20">
-          <div className="mx-auto max-w-6xl px-4 text-left sm:px-6">
+          <RevealOnScroll className="mx-auto max-w-6xl px-4 text-left sm:px-6">
             <h2
               style={{ fontFamily: "var(--font-display)" }}
               className="text-3xl font-bold tracking-tight sm:text-4xl"
@@ -390,13 +543,13 @@ export function LandingPage() {
             <div className="mt-7">
               <Link
                 to={exploreTarget}
-                className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-5 py-2.5 text-sm font-medium text-[var(--color-bg-canvas)] transition-opacity hover:opacity-90"
+                className="motion-press group inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-5 py-2.5 text-sm font-medium text-[var(--color-bg-canvas)] hover:opacity-90"
               >
                 <span>Explore MOTION</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>
             </div>
-          </div>
+          </RevealOnScroll>
         </section>
       </main>
 

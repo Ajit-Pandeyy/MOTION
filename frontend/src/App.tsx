@@ -207,6 +207,17 @@ export function AppRoutes() {
           }
         />
 
+        {(Object.keys(CATEGORY_META) as AnnouncementCategorySlug[]).map((slug) => {
+          const meta = CATEGORY_META[slug];
+          return (
+            <Route
+              key={`redir-${slug}`}
+              path={`/announcements/${meta.routeSlug}`}
+              element={<Navigate to={`/discover/${meta.routeSlug}`} replace />}
+            />
+          );
+        })}
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AuthProvider>

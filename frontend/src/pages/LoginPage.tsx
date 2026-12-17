@@ -1,16 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { Moon, Sun } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { loginStudent } from "../api/user";
 import { MotionLogo } from "../components/brand/MotionLogo";
+import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
 
 export function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { refreshAuth } = useAuth();
-  const { theme, toggleTheme } = useTheme();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,6 +26,8 @@ export function LoginPage() {
       await refreshAuth();
       if (user.account_status === "pending_approval") {
         navigate("/pending-approval", { replace: true });
+      } else if (user.role === "admin" || user.role === "moderator") {
+        navigate("/admin", { replace: true });
       } else {
         navigate("/dashboard", { replace: true });
       }
@@ -45,14 +45,7 @@ export function LoginPage() {
           <Link to="/" aria-label="MOTION home">
             <MotionLogo />
           </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            className="rounded-md p-2 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          <ThemeToggle />
         </div>
       </header>
 
@@ -116,7 +109,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-4 py-2.5 text-xs font-medium text-[var(--color-bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="tactile-primary w-full rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-4 py-2.5 text-xs font-medium text-[var(--color-bg-canvas)] hover:opacity-90 disabled:opacity-50"
           >
             {submitting ? "Signing in..." : "Sign in"}
           </button>

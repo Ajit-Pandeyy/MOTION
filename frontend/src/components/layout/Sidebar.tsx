@@ -1,11 +1,9 @@
 import {
   Award,
-  Bell,
   Bookmark,
   Briefcase,
   Calendar,
   Compass,
-  FileText,
   GraduationCap,
   Heart,
   LayoutGrid,
@@ -17,9 +15,11 @@ import {
   User,
   X,
 } from "lucide-react";
+import { useRef, type RefObject } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { MotionLogo } from "../brand/MotionLogo";
+import { AnimatedNavIndicator } from "./AnimatedNavIndicator";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -53,8 +53,19 @@ const PERSONAL_ITEMS = [
 export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: SidebarProps) {
   const { user } = useAuth();
   const canAccessAdmin = user?.role === "admin" || user?.role === "moderator";
+  const desktopNavRef = useRef<HTMLElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
 
-  const navContent = (isCompact: boolean) => (
+  const navLinkClass = (isCompact: boolean, isActive: boolean, extra = "") =>
+    `relative z-10 flex items-center ${extra} ${
+      isCompact ? "justify-center px-2" : "px-2.5"
+    } rounded-[var(--radius-md)] py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+      isActive
+        ? "text-[var(--color-text-primary)]"
+        : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
+    }`;
+
+  const navContent = (isCompact: boolean, navRef: RefObject<HTMLElement | null>) => (
     <div className="flex h-full flex-col justify-between py-4">
       <div className="space-y-5 px-3">
         {/* Brand Header */}
@@ -85,7 +96,8 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
         </div>
 
         {/* Workspace */}
-        <nav aria-label="Primary navigation" className="space-y-5">
+        <nav ref={navRef} aria-label="Primary navigation" className="relative space-y-5">
+        <AnimatedNavIndicator navRef={navRef} layoutKey={`${isCompact}-${mobileOpen}`} />
         <div>
           {!isCompact ? (
             <p className="mb-1.5 px-2.5 text-[11px] font-medium text-[var(--color-text-muted)]">
@@ -99,15 +111,7 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
                   to={to}
                   onClick={onCloseMobile}
                   title={isCompact ? label : undefined}
-                  className={({ isActive }) =>
-                    `flex items-center ${
-                      isCompact ? "justify-center px-2" : "justify-between px-2.5"
-                    } rounded-[var(--radius-md)] py-1.5 text-[13px] font-medium transition-colors duration-150 ${
-                      isActive
-                        ? "bg-[var(--color-bg-active)] text-[var(--color-text-primary)]"
-                        : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-                    }`
-                  }
+                  className={({ isActive }) => navLinkClass(isCompact, isActive, "justify-between")}
                 >
                   <span className="flex items-center gap-2.5 truncate">
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -138,15 +142,7 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
                   to={to}
                   onClick={onCloseMobile}
                   title={isCompact ? label : undefined}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2.5 ${
-                      isCompact ? "justify-center px-2" : "px-2.5"
-                    } rounded-[var(--radius-md)] py-1.5 text-[13px] font-medium transition-colors duration-150 ${
-                      isActive
-                        ? "bg-[var(--color-bg-active)] text-[var(--color-text-primary)]"
-                        : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-                    }`
-                  }
+                  className={({ isActive }) => navLinkClass(isCompact, isActive, "gap-2.5")}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {!isCompact ? <span className="truncate">{label}</span> : null}
@@ -170,15 +166,7 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
                   to={to}
                   onClick={onCloseMobile}
                   title={isCompact ? label : undefined}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2.5 ${
-                      isCompact ? "justify-center px-2" : "px-2.5"
-                    } rounded-[var(--radius-md)] py-1.5 text-[13px] font-medium transition-colors duration-150 ${
-                      isActive
-                        ? "bg-[var(--color-bg-active)] text-[var(--color-text-primary)]"
-                        : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-                    }`
-                  }
+                  className={({ isActive }) => navLinkClass(isCompact, isActive, "gap-2.5")}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {!isCompact ? <span className="truncate">{label}</span> : null}
@@ -191,15 +179,7 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
                   to="/admin"
                   onClick={onCloseMobile}
                   title={isCompact ? "Admin Console" : undefined}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2.5 ${
-                      isCompact ? "justify-center px-2" : "px-2.5"
-                    } rounded-[var(--radius-md)] py-1.5 text-[13px] font-medium transition-colors duration-150 ${
-                      isActive
-                        ? "bg-[var(--color-bg-active)] text-[var(--color-text-primary)]"
-                        : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-                    }`
-                  }
+                  className={({ isActive }) => navLinkClass(isCompact, isActive, "gap-2.5")}
                 >
                   <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {!isCompact ? <span className="truncate">Admin Console</span> : null}
@@ -212,20 +192,15 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
       </div>
 
       {!isCompact ? (
-        <div className="mx-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-primary)]">
-            <FileText className="h-3.5 w-3.5 text-[var(--color-text-muted)]" aria-hidden="true" />
-            <span>Preview Mode</span>
-          </div>
-          <p className="mt-1 text-[11px] leading-snug text-[var(--color-text-secondary)]">
-            Displaying mock fixtures. Live Outlook sync begins in Milestone 2.
+        <div className="mx-3 border-t border-[var(--color-border-subtle)] px-2 pt-3">
+          <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">
+            ABES Engineering College
+          </p>
+          <p className="mt-0.5 text-[10px] text-[var(--color-text-muted)]">
+            Verified Institutional Feed
           </p>
         </div>
-      ) : (
-        <div className="flex justify-center">
-          <Bell className="h-4 w-4 text-[var(--color-text-muted)]" aria-hidden="true" />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 
@@ -237,7 +212,7 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
           collapsed ? "w-16" : "w-56"
         }`}
       >
-        {navContent(collapsed)}
+        {navContent(collapsed, desktopNavRef)}
       </aside>
 
       {/* Mobile Drawer */}
@@ -248,8 +223,8 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, savedCount }: Si
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-64 border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]">
-            {navContent(false)}
+          <aside className="relative z-10 w-64 overflow-y-auto border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)]">
+            {navContent(false, mobileNavRef)}
           </aside>
         </div>
       ) : null}

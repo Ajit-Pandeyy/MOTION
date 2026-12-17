@@ -68,7 +68,7 @@ export function PickedForYouSection({
                   <button
                     type="button"
                     onClick={() => onOpenDetails(item)}
-                    className="mt-0.5 block truncate text-left text-[13px] font-medium text-[var(--color-text-primary)] hover:underline"
+                    className="mt-0.5 block w-full truncate text-left text-[13px] font-medium text-[var(--color-text-primary)] hover:underline"
                   >
                     {item.title}
                   </button>

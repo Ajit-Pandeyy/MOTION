@@ -146,7 +146,7 @@ export function DashboardPage({
       {/* Feed Navigation & Sort Controls */}
       {!forcedCategory && !savedOnly ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] pb-3">
-          <div className="flex items-center gap-1" role="tablist" aria-label="Feed view">
+          <div className="tactile-recessed flex items-center gap-1 rounded-[var(--radius-md)] p-1" role="tablist" aria-label="Feed view">
             {(
               [
                 { id: "for_me", label: "For Me" },
@@ -160,10 +160,10 @@ export function DashboardPage({
                 role="tab"
                 aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`motion-press rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
                   activeTab === tab.id
-                    ? "bg-[var(--color-bg-active)] text-[var(--color-text-primary)]"
-                    : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
+                    ? "tactile-selected text-[var(--color-text-primary)]"
+                    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
                 }`}
               >
                 {tab.label}

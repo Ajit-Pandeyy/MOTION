@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { Moon, RefreshCw, Sun } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { MotionLogo } from "../components/brand/MotionLogo";
+import { ThemeToggle } from "../components/ui/ThemeToggle";
 import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
 
 export function PendingApprovalPage() {
   const navigate = useNavigate();
   const { user, userLoading, refreshAuth, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [checking, setChecking] = useState(false);
 
   if (!userLoading && !user) {
@@ -43,14 +42,7 @@ export function PendingApprovalPage() {
           <Link to="/" aria-label="MOTION home">
             <MotionLogo />
           </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            className="rounded-md p-2 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          <ThemeToggle />
         </div>
       </header>
 

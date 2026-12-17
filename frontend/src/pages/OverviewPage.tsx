@@ -13,18 +13,15 @@ import { OverviewGreeting } from "../components/overview/OverviewGreeting";
 import { PickedForYouSection } from "../components/overview/PickedForYouSection";
 import { RecentCampusSection } from "../components/overview/RecentCampusSection";
 import { StateBlock } from "../components/ui/StateBlock";
-import {
-  buildPersonalizedOverview,
-  DEFAULT_STUDENT_PROFILE,
-  MOCK_STUDENT_PROFILES,
-} from "../data/mockProfile";
+import { buildPersonalizedOverview, DEFAULT_STUDENT_PROFILE } from "../data/mockProfile";
+import { useAuth } from "../context/AuthContext";
 
 interface OverviewPageProps {
   ctx: DashboardShellContext;
 }
 
 export function OverviewPage({ ctx }: OverviewPageProps) {
-  const [profileId, setProfileId] = useState(DEFAULT_STUDENT_PROFILE.id);
+  const { user } = useAuth();
   const [recItems, setRecItems] = useState<RecommendationEntry[]>([]);
   const [apiNextMoves, setApiNextMoves] = useState<NextMoveEntry[]>([]);
   const [recLoading, setRecLoading] = useState(false);
@@ -62,8 +59,9 @@ export function OverviewPage({ ctx }: OverviewPageProps) {
   }, [ctx.isAuthenticated, ctx.profile, ctx.preferences, ctx.savedIds.length, recReloadTick]);
 
   const activeProfile = useMemo(() => {
-    if (ctx.isAuthenticated && ctx.profile) {
-      const first = ctx.profile.full_name.trim().split(/\s+/)[0] || "Student";
+    if (ctx.isAuthenticated) {
+      const rawName = ctx.profile?.full_name || user?.display_name || "Student";
+      const first = rawName.trim().split(/\s+/)[0] || "Student";
       const prefInterests = ctx.preferences
         ? [
             ...ctx.preferences.opportunity_interests,
@@ -74,17 +72,17 @@ export function OverviewPage({ ctx }: OverviewPageProps) {
       return {
         id: "authenticated-user",
         firstName: first,
-        fullName: ctx.profile.full_name,
+        fullName: rawName,
         initials: first.slice(0, 2).toUpperCase(),
-        branch: ctx.profile.branch || ctx.profile.degree_program || "Student",
-        yearLabel: ctx.profile.academic_year ? `Year ${ctx.profile.academic_year}` : "Academic Profile",
-        semester: ctx.profile.semester || 1,
-        graduationYear: ctx.profile.graduation_year || 2027,
+        branch: ctx.profile?.branch || ctx.profile?.degree_program || "Student",
+        yearLabel: ctx.profile?.academic_year ? `Year ${ctx.profile.academic_year}` : "Academic Profile",
+        semester: ctx.profile?.semester || 1,
+        graduationYear: ctx.profile?.graduation_year || 2027,
         interests: prefInterests.length > 0 ? prefInterests : ["Campus Updates"],
       };
     }
-    return MOCK_STUDENT_PROFILES.find((p) => p.id === profileId) ?? DEFAULT_STUDENT_PROFILE;
-  }, [ctx.isAuthenticated, ctx.profile, ctx.preferences, profileId]);
+    return DEFAULT_STUDENT_PROFILE;
+  }, [ctx.isAuthenticated, ctx.profile, ctx.preferences, user]);
 
   const searchFiltered = useMemo(() => {
     const q = ctx.searchQuery.trim().toLowerCase();
@@ -138,11 +136,7 @@ export function OverviewPage({ ctx }: OverviewPageProps) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-7">
-      <OverviewGreeting
-        profile={activeProfile}
-        profiles={ctx.isAuthenticated ? [activeProfile] : MOCK_STUDENT_PROFILES}
-        onSwitchProfile={setProfileId}
-      />
+      <OverviewGreeting profile={activeProfile} />
 
       {ctx.searchQuery.trim() ? (
         <div className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-4 py-2.5 text-xs">

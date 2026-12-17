@@ -19,7 +19,7 @@ export function AnnouncementCard({
   const catMeta = CATEGORY_META[item.category];
 
   return (
-    <article className="rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 transition-colors duration-150 hover:border-[var(--color-border-strong)]">
+    <article className="rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--color-border-strong)] hover:shadow-[var(--shadow-card)]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="pastel">{catMeta.label}</Badge>
@@ -43,9 +43,9 @@ export function AnnouncementCard({
           onClick={() => onToggleSave(item.id)}
           aria-label={isSaved ? `Remove bookmark for ${item.title}` : `Bookmark ${item.title}`}
           aria-pressed={isSaved}
-          className={`rounded-md p-1.5 transition-colors ${
+          className={`motion-press rounded-md p-1.5 ${
             isSaved
-              ? "bg-[var(--color-accent-tint)] text-[var(--color-accent)]"
+              ? "motion-bookmark-pop bg-[var(--color-accent-tint)] text-[var(--color-accent)]"
               : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
           }`}
         >
@@ -92,10 +92,10 @@ export function AnnouncementCard({
         <button
           type="button"
           onClick={() => onOpenDetails(item)}
-          className="inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline"
+          className="group inline-flex items-center gap-1 font-medium text-[var(--color-accent)] hover:underline"
         >
           <span>Details</span>
-          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
         </button>
       </div>
     </article>

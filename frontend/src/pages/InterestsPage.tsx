@@ -204,7 +204,7 @@ export function InterestsPage({ ctx }: InterestsPageProps) {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
+              className="tactile-primary rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
             >
               {saving ? "Saving…" : "Save Preferences"}
             </button>

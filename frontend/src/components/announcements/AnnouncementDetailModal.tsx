@@ -53,6 +53,21 @@ export function AnnouncementDetailModal({
     return () => controller.abort();
   }, [item]);
 
+  useEffect(() => {
+    if (!item) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (lightboxOpen) {
+          setLightboxOpen(false);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [item, lightboxOpen, onClose]);
+
   if (!detail) return null;
 
   const catMeta = CATEGORY_META[detail.category];
@@ -66,7 +81,7 @@ export function AnnouncementDetailModal({
       aria-modal="true"
       aria-labelledby="detail-modal-title"
     >
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-6 shadow-[var(--shadow-elevated)]">
+      <div className="motion-modal-enter max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-6 shadow-[var(--shadow-elevated)]">
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="pastel">{catMeta.label}</Badge>

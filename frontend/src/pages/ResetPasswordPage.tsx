@@ -1,14 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Moon, Sun } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { confirmPasswordReset } from "../api/user";
 import { MotionLogo } from "../components/brand/MotionLogo";
-import { useTheme } from "../context/ThemeContext";
+import { ThemeToggle } from "../components/ui/ThemeToggle";
 
 export function ResetPasswordPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { theme, toggleTheme } = useTheme();
 
   const [token, setToken] = useState(params.get("token") ?? "");
   const [newPassword, setNewPassword] = useState("");
@@ -45,14 +43,7 @@ export function ResetPasswordPage() {
           <Link to="/" aria-label="MOTION home">
             <MotionLogo />
           </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            className="rounded-md p-2 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          <ThemeToggle />
         </div>
       </header>
 

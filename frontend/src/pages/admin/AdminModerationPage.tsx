@@ -250,7 +250,7 @@ export function AdminModerationPage() {
 
       {detail && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/50" role="dialog" aria-modal="true">
-          <div className="h-full w-full max-w-xl overflow-y-auto border-l border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-6">
+          <div className="motion-drawer-enter h-full w-full max-w-xl overflow-y-auto border-l border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-display text-lg font-bold">Moderate Candidate</h3>
@@ -454,7 +454,7 @@ export function AdminModerationPage() {
                   type="button"
                   disabled={actionBusy}
                   onClick={() => void handlePublish()}
-                  className="rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--color-bg-canvas)]"
+                  className="tactile-primary rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--color-bg-canvas)]"
                 >
                   Publish Announcement
                 </button>

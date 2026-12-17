@@ -41,3 +41,164 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+@keyframes motion-float-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes motion-float-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 5px, 0);
+  }
+}
+
+@keyframes motion-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes motion-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes motion-drawer-in {
+  from {
+    opacity: 0.6;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes motion-bookmark-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.motion-float-a {
+  animation: motion-float-a 6.5s ease-in-out infinite;
+}
+
+.motion-float-b {
+  animation: motion-float-b 7.5s ease-in-out infinite;
+}
+
+.motion-modal-enter {
+  animation: motion-modal-in var(--motion-duration-modal) var(--motion-ease-editorial) both;
+}
+
+.motion-drawer-enter {
+  animation: motion-drawer-in var(--motion-duration-modal) var(--motion-ease-editorial) both;
+}
+
+.motion-popover-enter {
+  animation: motion-fade-up 180ms var(--motion-ease-editorial) both;
+}
+
+.motion-bookmark-pop {
+  animation: motion-bookmark-pop var(--motion-duration-bookmark) var(--motion-ease-spring);
+}
+
+.motion-press {
+  transition:
+    transform var(--motion-duration-press) var(--motion-ease-standard),
+    background-color var(--motion-duration-hover) var(--motion-ease-standard),
+    border-color var(--motion-duration-hover) var(--motion-ease-standard),
+    color var(--motion-duration-hover) var(--motion-ease-standard);
+}
+
+.motion-press:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.tactile-primary {
+  box-shadow: var(--tactile-primary-shadow);
+  transition:
+    transform var(--motion-duration-press) var(--motion-ease-standard),
+    box-shadow var(--motion-duration-hover) var(--motion-ease-standard),
+    opacity var(--motion-duration-hover) var(--motion-ease-standard);
+}
+
+.tactile-primary:hover:not(:disabled) {
+  transform: translateY(-0.5px);
+  box-shadow: var(--tactile-primary-hover-shadow);
+}
+
+.tactile-primary:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.98);
+  box-shadow: var(--tactile-primary-shadow);
+}
+
+.tactile-recessed {
+  background-color: var(--tactile-recessed-bg);
+  box-shadow: var(--tactile-recessed-shadow);
+}
+
+.tactile-selected {
+  background-color: var(--tactile-selected-bg);
+  border: 1px solid var(--tactile-selected-border);
+  box-shadow: var(--tactile-selected-shadow);
+}
+
+.tactile-utility {
+  border: 1px solid transparent;
+  transition:
+    transform var(--motion-duration-press) var(--motion-ease-standard),
+    background-color var(--motion-duration-hover) var(--motion-ease-standard),
+    border-color var(--motion-duration-hover) var(--motion-ease-standard),
+    box-shadow var(--motion-duration-hover) var(--motion-ease-standard),
+    color var(--motion-duration-hover) var(--motion-ease-standard);
+}
+
+.tactile-utility:hover:not(:disabled) {
+  background-color: var(--color-bg-subtle);
+  border-color: var(--color-border-subtle);
+  box-shadow: var(--tactile-utility-hover-shadow);
+}
+
+.tactile-utility:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-float-a,
+  .motion-float-b,
+  .motion-modal-enter,
+  .motion-drawer-enter,
+  .motion-popover-enter,
+  .motion-bookmark-pop {
+    animation: none !important;
+  }
+}

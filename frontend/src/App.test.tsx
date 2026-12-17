@@ -915,4 +915,45 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
       expect(screen.getByText(/media backfill \(enrich existing emails\)/i)).toBeInTheDocument();
     });
   });
+
+  it("renders ThemeToggle, restored mobile sidebar drawer, dynamic avatar, and category redirect without preview clutter", async () => {
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: false });
+    const { unmount } = renderWithProviders("/");
+    expect(screen.getAllByText(/ABES HackNova 2026/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByRole("navigation", { name: /mobile workspace navigation/i })).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: /switch to dark theme/i });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: /switch to light theme/i })).toHaveAttribute("aria-pressed", "true");
+    unmount();
+
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true });
+    const { unmount: unmountDash } = renderWithProviders("/dashboard");
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /your next moves/i })).toBeInTheDocument();
+    });
+    // Removed preview controls & messaging
+    expect(screen.queryByLabelText(/preview as/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/preview mode/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: /mobile workspace navigation/i })).not.toBeInTheDocument();
+
+    // Dynamic avatar initials (not hardcoded "PS")
+    expect(screen.getByRole("button", { name: /open user menu/i })).not.toHaveTextContent("PS");
+
+    // Restored mobile sidebar drawer
+    fireEvent.click(screen.getByRole("button", { name: /open navigation menu/i }));
+    const drawer = await screen.findByRole("dialog", { name: /navigation menu/i });
+    expect(within(drawer).getByRole("link", { name: /all updates/i })).toHaveAttribute("href", "/announcements");
+    unmountDash();
+
+    // Category redirect /announcements/hackathons -> /discover/hackathons
+    vi.restoreAllMocks();
+    mockApiFetch({ authenticated: true });
+    renderWithProviders("/announcements/hackathons");
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /hackathons & competitions/i })).toBeInTheDocument();
+    });
+  });
 });

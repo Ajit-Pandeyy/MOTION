@@ -1,8 +1,19 @@
-import { Bell, Menu, Moon, PanelLeft, PanelRight, Search, Sun } from "lucide-react";
+import { Bell, Menu, PanelLeft, PanelRight, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { useTheme } from "../../context/ThemeContext";
+import { ThemeToggle } from "../ui/ThemeToggle";
+
+function getInitials(name?: string | null): string {
+  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return "U";
+}
 
 function SignOutMenuButton({ onDone }: { onDone: () => void }) {
   const { logout } = useAuth();
@@ -43,10 +54,12 @@ export function TopBar({
   onToggleRightPanel,
   rightPanelOpen,
 }: TopBarProps) {
-  const { theme, toggleTheme } = useTheme();
+  const { user } = useAuth();
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const displayName = user?.display_name || "Student";
+  const initials = getInitials(displayName);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -67,7 +80,7 @@ export function TopBar({
           type="button"
           onClick={onToggleMobileMenu}
           aria-label="Open navigation menu"
-          className="rounded-md p-1.5 text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] lg:hidden"
+          className="tactile-utility rounded-md p-1.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] lg:hidden"
         >
           <Menu className="h-4 w-4" />
         </button>
@@ -76,7 +89,7 @@ export function TopBar({
           type="button"
           onClick={onToggleSidebar}
           aria-label="Toggle sidebar"
-          className="hidden rounded-md p-1.5 text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] lg:inline-flex"
+          className="tactile-utility hidden rounded-md p-1.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] lg:inline-flex"
         >
           <PanelLeft className="h-4 w-4" />
         </button>
@@ -102,22 +115,14 @@ export function TopBar({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search announcements..."
             aria-label="Search announcements"
-            className="h-8 w-44 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] pl-8 pr-9 text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-border-strong)] focus:outline-none md:w-56"
+            className="tactile-recessed h-8 w-44 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] pl-8 pr-9 text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-border-strong)] focus:outline-none md:w-56"
           />
           <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[var(--color-text-muted)]">
             ⌘/
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-          title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          className="rounded-md p-1.5 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-        >
-          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </button>
+        <ThemeToggle />
 
         {/* Notifications Entry Point */}
         <div className="relative">
@@ -156,7 +161,7 @@ export function TopBar({
           onClick={onToggleRightPanel}
           aria-label={rightPanelOpen ? "Hide contextual panel" : "Show contextual panel"}
           title="Toggle contextual panel"
-          className="rounded-md p-1.5 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
+          className="tactile-utility rounded-md p-1.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
         >
           <PanelRight className="h-4 w-4" />
         </button>
@@ -171,19 +176,21 @@ export function TopBar({
             }}
             aria-label="Open user menu"
             aria-expanded={profileOpen}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-pastel-slate)] text-xs font-semibold text-[var(--color-text-primary)] transition-opacity hover:opacity-85"
+            className="tactile-selected motion-press flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-[var(--color-text-primary)]"
           >
-            PS
+            {initials}
           </button>
 
           {profileOpen ? (
             <div
               role="menu"
-              className="absolute right-0 mt-2 w-48 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-1.5 shadow-[var(--shadow-elevated)]"
+              className="motion-popover-enter absolute right-0 mt-2 w-52 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-1.5 shadow-[var(--shadow-elevated)]"
             >
               <div className="border-b border-[var(--color-border-subtle)] px-2.5 py-2">
-                <p className="text-xs font-semibold text-[var(--color-text-primary)]">Pilot Student</p>
-                <p className="text-[11px] text-[var(--color-text-muted)]">B.Tech CSE · Sem 6</p>
+                <p className="truncate text-xs font-semibold text-[var(--color-text-primary)]">{displayName}</p>
+                <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                  {user?.email || "Authenticated Account"}
+                </p>
               </div>
               <Link
                 to="/profile"

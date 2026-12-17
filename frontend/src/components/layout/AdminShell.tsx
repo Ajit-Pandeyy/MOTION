@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   ArrowLeft,
   CheckSquare,
@@ -8,15 +8,21 @@ import {
   LayoutDashboard,
   Megaphone,
   Menu,
-  Moon,
-  Sun,
   Users,
   X,
 } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { useTheme } from "../../context/ThemeContext";
 import { MotionLogo } from "../brand/MotionLogo";
+import { ThemeToggle } from "../ui/ThemeToggle";
+import { AnimatedNavIndicator } from "./AnimatedNavIndicator";
+
+function getAdminInitials(name?: string | null): string {
+  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return "AD";
+}
 
 interface AdminShellProps {
   title: string;
@@ -25,9 +31,10 @@ interface AdminShellProps {
 
 export function AdminShell({ title, children }: AdminShellProps) {
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const desktopNavRef = useRef<HTMLElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
 
   const isAdmin = user?.role === "admin";
 
@@ -41,7 +48,7 @@ export function AdminShell({ title, children }: AdminShellProps) {
     { to: "/admin/audit-logs", label: "Audit Logs", icon: History, end: false, adminOnly: true },
   ].filter((item) => !item.adminOnly || isAdmin);
 
-  const sidebarContent = (
+  const sidebarContent = (navRef: RefObject<HTMLElement | null>) => (
     <div className="flex h-full flex-col justify-between p-4">
       <div>
         <div className="flex items-center justify-between px-2 pb-5">
@@ -61,7 +68,8 @@ export function AdminShell({ title, children }: AdminShellProps) {
           </button>
         </div>
 
-        <nav className="space-y-1" aria-label="Administrative navigation">
+        <nav ref={navRef} className="relative space-y-1" aria-label="Administrative navigation">
+          <AnimatedNavIndicator navRef={navRef} layoutKey={mobileOpen} />
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -71,9 +79,9 @@ export function AdminShell({ title, children }: AdminShellProps) {
                 end={item.end}
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-xs font-medium transition-colors ${
+                  `relative z-10 flex items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-xs font-medium transition-colors ${
                     isActive
-                      ? "bg-[var(--color-bg-subtle)] text-[var(--color-text-primary)]"
+                      ? "text-[var(--color-text-primary)]"
                       : "text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
                   }`
                 }
@@ -111,14 +119,14 @@ export function AdminShell({ title, children }: AdminShellProps) {
   return (
     <div className="flex min-h-screen bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)]">
       <aside className="hidden w-60 shrink-0 border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] lg:block">
-        {sidebarContent}
+        {sidebarContent(desktopNavRef)}
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div className="fixed inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
           <aside className="relative z-50 w-64 border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
-            {sidebarContent}
+            {sidebarContent(mobileNavRef)}
           </aside>
         </div>
       )}
@@ -138,14 +146,16 @@ export function AdminShell({ title, children }: AdminShellProps) {
             <h1 className="font-display text-sm font-semibold">{title}</h1>
           </div>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            className="rounded-md p-1.5 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
+            <span
+              title={user?.display_name || user?.email || "Administrator"}
+              aria-label={`Signed in as ${user?.display_name || user?.email || "Administrator"}`}
+              className="tactile-selected flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-[var(--color-text-primary)]"
+            >
+              {getAdminInitials(user?.display_name || user?.email)}
+            </span>
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">{children}</main>

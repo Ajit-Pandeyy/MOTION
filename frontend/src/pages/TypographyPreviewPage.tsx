@@ -1,7 +1,7 @@
-import { ArrowLeft, Moon, Sun } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
-import { useTheme } from "../context/ThemeContext";
+import { ThemeToggle } from "../components/ui/ThemeToggle";
 import "../styles/typography-preview.css";
 
 interface FontCandidate {
@@ -57,8 +57,6 @@ const CANDIDATES: FontCandidate[] = [
 ];
 
 export function TypographyPreviewPage() {
-  const { theme, toggleTheme } = useTheme();
-
   return (
     <div className="min-h-screen bg-[var(--color-bg-canvas)] text-[var(--color-text-primary)]">
       <header className="sticky top-0 z-20 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] px-6 py-3.5">
@@ -81,15 +79,7 @@ export function TypographyPreviewPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)]"
-          >
-            {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
-          </button>
+          <ThemeToggle />
         </div>
       </header>
 

@@ -39,7 +39,7 @@ export function RecentCampusSection({ items, onOpenDetails }: RecentCampusSectio
             key={item.id}
             type="button"
             onClick={() => onOpenDetails(item)}
-            className="flex flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3.5 text-left transition-colors hover:border-[var(--color-border-strong)]"
+            className="flex min-w-0 flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3.5 text-left transition-colors hover:border-[var(--color-border-strong)]"
           >
             <div>
               <p className="text-[11px] font-medium text-[var(--color-text-muted)]">

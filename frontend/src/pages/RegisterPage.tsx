@@ -1,13 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Moon, Sun } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { registerStudent } from "../api/user";
 import { MotionLogo } from "../components/brand/MotionLogo";
-import { useTheme } from "../context/ThemeContext";
+import { ThemeToggle } from "../components/ui/ThemeToggle";
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const { theme, toggleTheme } = useTheme();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [institutionSlug, setInstitutionSlug] = useState("abes");
@@ -57,14 +55,7 @@ export function RegisterPage() {
           <Link to="/" aria-label="MOTION home">
             <MotionLogo />
           </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            className="rounded-md p-2 text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          <ThemeToggle />
         </div>
       </header>
 
@@ -169,7 +160,7 @@ export function RegisterPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-4 py-2.5 text-xs font-medium text-[var(--color-bg-canvas)] transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="tactile-primary w-full rounded-[var(--radius-md)] bg-[var(--color-text-primary)] px-4 py-2.5 text-xs font-medium text-[var(--color-bg-canvas)] hover:opacity-90 disabled:opacity-50"
           >
             {submitting ? "Creating account..." : "Create account"}
           </button>
