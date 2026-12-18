@@ -14,7 +14,7 @@ MOTION currently operates independently of live Microsoft Graph using **administ
 - **PostgreSQL 16** via Docker Desktop (`docker-compose.yml`, container `motion-postgres`).
 - **Backend:** Python 3.14 virtualenv in `backend/.venv/` (`pip install -e ".[dev]"`).
 - **Frontend:** Node.js + npm (`cd frontend && npm install`).
-- **Configuration (`backend/.env`):** Copy `.env.example` with placeholders replaced locally (`DATABASE_URL`, `SECRET_KEY`, `CSRF_SECRET`, `TOKEN_ENCRYPTION_KEY`, `LLM_PROVIDER=none`, `MEDIA_STORAGE_DIR=media_storage`). Never commit `.env`.
+- **Configuration (`backend/.env`):** Copy `.env.example` with placeholders replaced locally (`DATABASE_URL`, `SECRET_KEY`, `CSRF_SECRET`, `TOKEN_ENCRYPTION_KEY`, `LLM_PROVIDER=none`, `MEDIA_STORAGE_DIR=media_storage`). Never commit `.env`. When `APP_ENV=production`, `validate_production_settings()` refuses startup if `SECRET_KEY`, `CSRF_SECRET`, or `TOKEN_ENCRYPTION_KEY` use placeholder/dev defaults, if `SESSION_COOKIE_SECURE=false`, or if `APP_DEBUG=true`.
 
 ---
 

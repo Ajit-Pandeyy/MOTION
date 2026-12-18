@@ -41,4 +41,7 @@ eval_viewer.html
 *.msg
 backend/media_storage/
 media_storage/
+*_backup.sql
+*_backup.tar.gz
+*.dump
 *.tsbuildinfo

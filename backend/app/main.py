@@ -4,7 +4,7 @@ from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app.core.config import get_settings
+from app.core.config import get_settings, validate_production_settings
 from app.core.database import check_database_connection
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
@@ -37,6 +37,7 @@ class ReadinessResponse(BaseModel):
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     settings = get_settings()
+    validate_production_settings(settings)
     configure_logging(settings.log_level)
     yield
 
