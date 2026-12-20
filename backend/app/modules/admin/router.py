@@ -2,8 +2,10 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.modules.admin.schemas import (
     AdminDecisionRequest,
@@ -16,6 +18,7 @@ from app.modules.admin.schemas import (
 )
 from app.modules.admin.service import AdminStudentService
 from app.modules.authentication.dependencies import require_csrf, require_roles
+from app.modules.ingestion_sync.retention_service import RetentionService
 from app.modules.users_institutions.models import User
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -140,3 +143,46 @@ def list_audit_logs(
     db: Session = Depends(get_db),
 ) -> AuditLogListResponse:
     return _service.list_audit_logs(db, admin, resource_id=resource_id, page=page, page_size=page_size)
+
+
+class RetentionCleanupRequest(BaseModel):
+    dry_run: bool = True
+    retention_days: int | None = Field(default=None, ge=1, le=3650)
+
+
+class RetentionCleanupResponse(BaseModel):
+    dry_run: bool
+    retention_days: int
+    expired_messages_scrubbed: int
+    expired_messages_deleted: int
+    unreferenced_media_deleted: int
+    media_bytes_freed: int
+
+
+@router.post(
+    "/maintenance/retention-cleanup",
+    response_model=RetentionCleanupResponse,
+    dependencies=[Depends(require_csrf)],
+)
+def run_retention_cleanup(
+    payload: RetentionCleanupRequest | None = None,
+    admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> RetentionCleanupResponse:
+    req = payload or RetentionCleanupRequest()
+    result = RetentionService(settings).run_cleanup(
+        db,
+        institution_id=admin.institution_id,
+        actor_user_id=admin.id,
+        retention_days=req.retention_days,
+        dry_run=req.dry_run,
+    )
+    return RetentionCleanupResponse(
+        dry_run=result.dry_run,
+        retention_days=result.retention_days,
+        expired_messages_scrubbed=result.expired_messages_scrubbed,
+        expired_messages_deleted=result.expired_messages_deleted,
+        unreferenced_media_deleted=result.unreferenced_media_deleted,
+        media_bytes_freed=result.media_bytes_freed,
+    )

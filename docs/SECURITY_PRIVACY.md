@@ -16,7 +16,7 @@
 - **Owner-Scoped Queries:** Every `source_messages` and `mail_connections` query filters by `owner_user_id == current_user.id` and `institution_id == current_user.institution_id`.
 - **PII Redaction:** Before eligible text is sent to an external LLM, deterministic rules redact personal email addresses, phone numbers, student roll numbers, and personal names where detected.
 - **No AI Auto-Publication:** LLMs may only propose `category` and extracted fields. Backend policy and human moderators control `visibility` and `publication_status`.
-- **Retention & Deletion:** `source_messages.retention_expires_at` enforces configurable raw-email retention. Users can disconnect Outlook (wiping tokens) or delete their account/personal data cleanly.
+- **Retention & Deletion:** `source_messages.retention_expires_at` defaults to `SOURCE_RETENTION_DAYS=90` and is enforced via `RetentionService` (`POST /api/v1/admin/maintenance/retention-cleanup` and `python -m app.cli retention-cleanup [--execute]`), scrubbing expired raw bodies while preserving canonical announcements/approved posters and deleting unreferenced media. Users can disconnect Outlook (wiping tokens), deactivate (`POST /api/v1/profile/deactivate`), or permanently delete their account (`DELETE /api/v1/profile/account`).
 
 ## 4. Secrets & Environment Management
 - All secrets live in environment variables (`.env`, gitignored).

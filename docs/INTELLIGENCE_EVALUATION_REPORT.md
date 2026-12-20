@@ -38,6 +38,8 @@
   - `REAL-01`: **13 / 13** unique hackathons extracted.
   - `SYN-06`: **2 / 2** extracted (`workshops_events` + `internships_placements`).
   - `REAL-07`: **1 / 1** (numbered objectives not falsely split).
+- **Source Emails vs. Extracted Announcements (Recalculated):**
+  - **27** evaluated source emails (`11` real + `16` synthetic) → **36** extracted announcement candidates (`23` from real emails, `13` from synthetic emails), with **4** source emails producing `0` candidates (`SYN-11`, `SYN-12` filtered; `SYN-07`, `SYN-08` deduplicated). *(Note: a 12th real `.msg` sample, IMLC 2026, was added later in Phase 4.5.4.3 and verified separately.)*
 - **Deduplication:** Both cross-sender duplicate (`SYN-07` → `SYN-01`) and forwarded duplicate (`SYN-08` → `SYN-03`) detected before extraction.
 - **Privacy & PII Redaction:** University roll numbers (`2300321540120`, `2400321540160`, `BT22CSE042`), personal emails, and phone numbers redacted before LLM adapter invocation; all processed items remain `visibility="PERSONAL"` and `review_status="private_only"`.
 

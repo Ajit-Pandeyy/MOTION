@@ -43,8 +43,11 @@
 
 ## 4. Retention, Deletion & Backup Governance
 
-- **Raw Source Retention:** `source_messages.retention_expires_at` defaults to `SOURCE_RETENTION_DAYS=90`. Expired raw email bodies should be purged on an approved schedule once canonical announcements are no longer dependent on source inspection.
-- **Student Deletion / Withdrawal:** Pilot students may request account deactivation/deletion at any time; deleting/suspending an account revokes sessions and removes personal `bookmarks` and `user_profiles` without affecting anonymized canonical campus announcements.
+- **Raw Source Retention:** `source_messages.retention_expires_at` defaults to `SOURCE_RETENTION_DAYS=90` and is actively enforced by `RetentionService` (`POST /api/v1/admin/maintenance/retention-cleanup` and `python -m app.cli retention-cleanup [--execute]`, defaulting to dry-run). Expired raw email bodies (`raw_body_text`, `normalized_text`) are scrubbed while preserving canonical announcements, provenance, and approved `AnnouncementMedia` posters; unlinked expired source messages and unreferenced `MediaAsset` files are deleted.
+- **Account Suspension vs. Deactivation vs. Permanent Deletion:**
+  - **Suspension (`account_status="suspended"`):** Temporary administrative hold; revokes active sessions (`session_version += 1`) and blocks access while preserving data for review/reactivation.
+  - **Deactivation (`POST /api/v1/profile/deactivate`, `is_active=False`):** Soft account disablement; revokes active sessions and blocks access while preserving history.
+  - **Permanent Deletion (`DELETE /api/v1/profile/account` with password confirmation + CSRF):** Permanently deletes the `User`, `UserProfile`, `Bookmark`, `PasswordResetToken`, and `MailConnection` records and writes an anonymized `AuditLog` entry without PII. Canonical campus announcements remain intact.
 - **Backup Protection:** PostgreSQL dumps (`pg_dump`) and `media_storage` archives contain institutional communications and student records. Backups must be stored encrypted with restricted admin-only access, excluded from Git (`*_backup.sql`, `*_backup.tar.gz`), and governed by an IT-approved retention window (e.g., 30 days).
 
 ---

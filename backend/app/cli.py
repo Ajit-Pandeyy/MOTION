@@ -152,6 +152,11 @@ def main(argv: list[str] | None = None) -> int:
     promote_cmd = sub.add_parser("promote-admin", help="Explicitly promote an approved account to administrator")
     promote_cmd.add_argument("--email", help="Institutional email (@abes.ac.in)")
 
+    retention_cmd = sub.add_parser("retention-cleanup", help="Enforce raw source-message retention policy")
+    retention_cmd.add_argument("--institution", default=None, help="Institution slug (default: abes)")
+    retention_cmd.add_argument("--days", type=int, default=None, help="Override retention window in days")
+    retention_cmd.add_argument("--execute", action="store_true", help="Execute cleanup (default is dry-run)")
+
     args = parser.parse_args(argv)
     settings = get_settings()
 
@@ -195,6 +200,32 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Error: {exc.message}", file=sys.stderr)
                 return 1
         print(f"Promoted {user.email} to admin (id={user.id}); active sessions invalidated.")
+        return 0
+
+    if args.command == "retention-cleanup":
+        from app.modules.ingestion_sync.retention_service import RetentionService
+
+        slug = (args.institution or settings.allowed_institution_slug).strip().lower()
+        session_factory = get_session_factory()
+        with session_factory() as db:
+            inst = db.scalar(select(Institution).where(Institution.slug == slug))
+            if inst is None:
+                print(f"Error: Institution '{slug}' not found.", file=sys.stderr)
+                return 1
+            result = RetentionService(settings).run_cleanup(
+                db,
+                institution_id=inst.id,
+                retention_days=args.days,
+                dry_run=not args.execute,
+            )
+        mode = "EXECUTED" if not result.dry_run else "DRY-RUN"
+        print(
+            f"[{mode}] retention_days={result.retention_days} "
+            f"scrubbed={result.expired_messages_scrubbed} "
+            f"deleted={result.expired_messages_deleted} "
+            f"media_deleted={result.unreferenced_media_deleted} "
+            f"bytes_freed={result.media_bytes_freed}"
+        )
         return 0
 
     return 1

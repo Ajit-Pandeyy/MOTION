@@ -5,7 +5,7 @@ import socket
 import time
 import uuid
 
-from app.core.config import get_settings
+from app.core.config import get_settings, validate_production_settings
 from app.core.database import get_session_factory
 from app.core.logging import configure_logging
 from app.modules.background_jobs.queue import claim_next_job, complete_job, fail_job
@@ -52,6 +52,7 @@ def process_one_job(worker_id: str) -> bool:
 
 def run_worker_loop(poll_interval_seconds: int = 5) -> None:
     settings = get_settings()
+    validate_production_settings(settings)
     configure_logging(settings.log_level)
     worker_id = f"{socket.gethostname()}-{uuid.uuid4().hex[:8]}"
     logger.info("MOTION background worker started", extra={"worker_id": worker_id})

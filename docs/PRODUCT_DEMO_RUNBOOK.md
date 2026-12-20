@@ -61,9 +61,9 @@
 - Confirm visibility (`PUBLIC` or `COHORT`) and click **Publish**.
 - Point out that `PERSONAL` notices are blocked by backend policy from `PUBLIC`/`COHORT` publication.
 
-### Step 9 — Personalized Student Feed (`/dashboard` & `/updates`)
+### Step 9 — Personalized Student Feed (`/dashboard` & `/announcements`)
 - Switch back to the student window and refresh **Overview** (`/dashboard`).
-- Show the newly published announcement appearing in **Picked for You** / **Your Next Moves** with deterministic match reasons, and browse **All Updates** (`/updates`) using `For Me`, `All Campus`, and `Upcoming Only` tabs.
+- Show the newly published announcement appearing in **Picked for You** / **Your Next Moves** with deterministic match reasons, and browse **All Updates** (`/announcements`) using `For Me`, `All Campus`, and `Upcoming Only` tabs.
 
 ### Step 10 — Bookmarking & Deadline Discovery (`/saved`)
 - Open the announcement detail modal to inspect the protected poster (`/api/v1/media/{id}`) and registration link.

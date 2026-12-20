@@ -61,5 +61,9 @@ def test_validate_production_settings_accepts_hardened_production_config() -> No
         csrf_secret="strong-prod-csrf-secret-value",
         token_encryption_key="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         session_cookie_secure=True,
+        frontend_origin="https://motion.abes.ac.in",
+        backend_base_url="https://motion.abes.ac.in",
+        database_url="postgresql+psycopg://motion:strong-prod-db-password@db.internal:5432/motion",
+        llm_provider="none",
     )
     validate_production_settings(prod_settings)

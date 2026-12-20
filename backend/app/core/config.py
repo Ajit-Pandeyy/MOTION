@@ -70,13 +70,27 @@ def validate_production_settings(settings: Settings) -> None:
         return
 
     insecure_prefixes = ("dev-insecure-", "replace-with-")
-    if not settings.secret_key or settings.secret_key.startswith(insecure_prefixes):
-        raise ValueError("SECRET_KEY must be set to a strong random value in production.")
-    if not settings.csrf_secret or settings.csrf_secret.startswith(insecure_prefixes):
-        raise ValueError("CSRF_SECRET must be set to a strong random value in production.")
+    if not settings.secret_key or settings.secret_key.startswith(insecure_prefixes) or len(settings.secret_key) < 24:
+        raise ValueError("SECRET_KEY must be set to a strong random value (>=24 chars) in production.")
+    if not settings.csrf_secret or settings.csrf_secret.startswith(insecure_prefixes) or len(settings.csrf_secret) < 24:
+        raise ValueError("CSRF_SECRET must be set to a strong random value (>=24 chars) in production.")
     if not settings.token_encryption_key or settings.token_encryption_key.startswith(insecure_prefixes):
         raise ValueError("TOKEN_ENCRYPTION_KEY must be set in production.")
     if not settings.session_cookie_secure:
         raise ValueError("SESSION_COOKIE_SECURE must be true in production.")
     if settings.app_debug:
         raise ValueError("APP_DEBUG must be false in production.")
+
+    origin = settings.frontend_origin.strip().lower()
+    if not origin.startswith("https://") or origin == "*":
+        raise ValueError("FRONTEND_ORIGIN must be an explicit https:// origin in production.")
+
+    backend_url = settings.backend_base_url.strip().lower()
+    if not backend_url.startswith("https://"):
+        raise ValueError("BACKEND_BASE_URL must use https:// in production.")
+
+    if "motion_dev_password" in settings.database_url:
+        raise ValueError("DATABASE_URL must not use the default development password in production.")
+
+    if settings.llm_provider.strip().lower() == "mock":
+        raise ValueError("LLM_PROVIDER=mock is not permitted in production.")

@@ -702,9 +702,9 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
 
   it("renders poster indicator, detail modal gallery, and full-size viewer for visual announcements", async () => {
     vi.restoreAllMocks();
-    mockApiFetch({ authenticated: true });
-    const baseFetch = globalThis.fetch;
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const baseFetchSpy = mockApiFetch({ authenticated: true });
+    const baseFetch = baseFetchSpy.getMockImplementation()!;
+    baseFetchSpy.mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
       if (url.includes("/api/v1/announcements") && !url.includes("/upcoming") && !url.includes("/categories")) {
         const posterItem = {
@@ -792,10 +792,10 @@ describe("MOTION Phase 4 Milestone 2 & 3 Integration", () => {
 
   it("supports Extracted Media selection in /admin/moderation and Media Backfill in /admin/sources", async () => {
     vi.restoreAllMocks();
-    mockApiFetch({ authenticated: true, role: "admin" });
-    const baseFetch = globalThis.fetch;
+    const baseFetchSpy = mockApiFetch({ authenticated: true, role: "admin" });
+    const baseFetch = baseFetchSpy.getMockImplementation()!;
     let publishedBody: Record<string, unknown> | null = null;
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    baseFetchSpy.mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
       if (url.endsWith("/api/v1/admin/candidates?review_status=pending&page=1&page_size=25")) {
         return new Response(
